@@ -1810,9 +1810,11 @@ function shopSuggestions() {
   const cnt = {};
   libriItems.forEach(b => { const n = (b.negozio || '').trim(); if (n) cnt[n] = (cnt[n] || 0) + 1; });
   const used = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b));
-  const common = ['Amazon', 'Libraccio', 'IBS', 'Feltrinelli', 'Mondadori Store', 'Hoepli', 'Kobo', 'Bancarella / usato', 'Libreria di quartiere', 'Regalo'];
+  const common = ['Amazon', 'Libraccio', 'IBS', 'Feltrinelli', 'Mondadori Store', 'Hoepli', 'Kobo', 'Bancarella / usato', 'Libreria di quartiere'];
   return [...used, ...common.filter(c => !used.some(u => u.toLowerCase() === c.toLowerCase()))];
 }
+// Un libro è un regalo se segnato come tale (o se in passato il negozio era scritto "Regalo")
+const isGift = b => !!b.regalo || (b.negozio || '').trim().toLowerCase() === 'regalo';
 function renderStatusCounts() {
   const owned = libriItems.filter(i => i.status !== 'desiderato');
   const n = { all: owned.length, fav: owned.filter(i => i.isFav).length };
@@ -2255,12 +2257,12 @@ function renderLibriGrid() {
           return `<div class="acq-row" data-id="${b.id}">
             ${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : '<div class="acq-ph"></div>'}
             <div><div class="acq-t">${esc(b.title)}</div><div class="acq-a">${esc((b.authors || []).join(', '))}</div></div>
-            <div class="acq-meta">${d}${typeof b.prezzo === 'number' ? '<br>' + eur(b.prezzo) : ''}${b.negozio ? '<br>' + esc(b.negozio) : ''}${fine ? '<br><span style="color:var(--libreria);font-weight:600">letto ' + fine + '</span>' : ''}</div>
+            <div class="acq-meta">${d}${typeof b.prezzo === 'number' ? '<br>' + eur(b.prezzo) : ''}${isGift(b) ? '<br>🎁 ' + (b.regalatoDa ? 'da ' + esc(b.regalatoDa) : 'regalo') : b.negozio ? '<br>' + esc(b.negozio) : ''}${fine ? '<br><span style="color:var(--libreria);font-weight:600">letto ' + fine + '</span>' : ''}</div>
           </div>`;
         }).join('');
     }).join('');
     const tot = dated.reduce((a, b) => a + (typeof b.prezzo === 'number' ? b.prezzo : 0), 0);
-    if (dated.length) libriHTML = `<div style="font-size:12.5px;color:var(--text3)">${dated.length} acquisti${tot ? ' · totale ' + eur(tot) : ''} · ${items.length - dated.length} senza data</div>` + libriHTML;
+    if (dated.length) libriHTML = `<div style="font-size:12.5px;color:var(--text3)">${dated.length - dated.filter(isGift).length} acquisti${dated.some(isGift) ? ' · ' + dated.filter(isGift).length + ' regali' : ''}${tot ? ' · totale ' + eur(tot) : ''} · ${items.length - dated.length} senza data</div>` + libriHTML;
   } else if (lFilter.status === 'all') {
     // vista "Tutti": prima In lettura, poi Da leggere, poi gli altri
     const groups = [
@@ -2351,6 +2353,7 @@ function cardHTML(item, ctx) {
       ${stars ? `<div class="item-stars">${stars}</div>` : ''}
       ${item.status==='in_lettura' && item.paginaLetta ? `<div class="item-rec">🔖 pag. ${esc(item.paginaLetta)}</div>` : ''}
       ${(item.consigliatoDa||[]).length ? `<div class="item-rec">da ${esc(item.consigliatoDa.join(', '))}</div>` : ''}
+      ${isGift(item) ? `<div class="item-rec">🎁 ${item.regalatoDa ? 'da ' + esc(item.regalatoDa) : 'regalo'}</div>` : ''}
       ${tagHTML}
       ${progHTML}
     </div>
@@ -2424,9 +2427,14 @@ function openDetail(item, ctx) {
         </div>
         ${detailItem.amazonAsin ? `<a href="https://www.amazon.it/dp/${esc(detailItem.amazonAsin)}" target="_blank" rel="noopener" style="display:block;margin-top:10px;text-align:center;font-size:11px;padding:6px 8px;border-radius:var(--r-xs);border:1.5px solid var(--border);background:var(--surface);color:var(--text2);text-decoration:none;font-weight:600">🛒 Apri su Amazon</a>` : ''}
         <div class="form-field" style="margin-top:10px">
-          <div class="field-label">Acquisto</div>
-          <input type="date" class="field-select" id="d-acq-date" value="${esc(detailItem.dataAcquisto||'')}" title="Data di acquisto">
-          <div style="display:flex;gap:6px;margin-top:6px">
+          <div class="field-label">Acquisto o regalo</div>
+          <select class="field-select" id="d-acq-type" style="margin-bottom:6px" onchange="const g=this.value==='regalo';document.getElementById('d-gift-from').style.display=g?'':'none';document.getElementById('d-acq-money').style.display=g?'none':'flex'">
+            <option value="">Acquisto</option>
+            <option value="regalo"${isGift(detailItem)?' selected':''}>🎁 Regalo</option>
+          </select>
+          <input type="date" class="field-select" id="d-acq-date" value="${esc(detailItem.dataAcquisto||'')}" title="Data di acquisto o del regalo">
+          <input type="text" class="field-select" id="d-gift-from" placeholder="Chi te l'ha regalato o lasciato" value="${esc(detailItem.regalatoDa||'')}" style="margin-top:6px;${isGift(detailItem)?'':'display:none'}">
+          <div id="d-acq-money" style="display:${isGift(detailItem)?'none':'flex'};gap:6px;margin-top:6px">
             <input type="number" step="0.01" min="0" class="field-select" id="d-acq-price" placeholder="Prezzo €" value="${detailItem.prezzo!=null?esc(detailItem.prezzo):''}" style="flex:1;min-width:0">
             <input type="text" class="field-select" id="d-acq-shop" list="d-shop-list" autocomplete="off" placeholder="Negozio" value="${esc(detailItem.negozio||'')}" style="flex:1;min-width:0">
             <datalist id="d-shop-list">${shopSuggestions().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
@@ -2635,7 +2643,7 @@ function openDetail(item, ctx) {
       notes:  document.getElementById('d-notes').value,
       rating: curRating,
       tags:   curTags,
-      ...(isBook ? { shelves: curShelves, consigliatoDa: ((document.getElementById('d-rec')||{}).value || '').split(',').map(x => x.trim()).filter(Boolean), supporto: (document.getElementById('d-supporto')||{}).value || '', dataAcquisto: (document.getElementById('d-acq-date')||{}).value || null, prezzo: (() => { const v = parseFloat(((document.getElementById('d-acq-price')||{}).value || '').replace(',', '.')); return isNaN(v) ? null : v; })(), negozio: ((document.getElementById('d-acq-shop')||{}).value || '').trim(), paginaLetta: parseInt((document.getElementById('d-page')||{}).value, 10) || null } : {}),
+      ...(isBook ? { shelves: curShelves, consigliatoDa: ((document.getElementById('d-rec')||{}).value || '').split(',').map(x => x.trim()).filter(Boolean), supporto: (document.getElementById('d-supporto')||{}).value || '', dataAcquisto: (document.getElementById('d-acq-date')||{}).value || null, regalo: (document.getElementById('d-acq-type')||{}).value === 'regalo', regalatoDa: (document.getElementById('d-acq-type')||{}).value === 'regalo' ? ((document.getElementById('d-gift-from')||{}).value || '').trim() : '', prezzo: (() => { if ((document.getElementById('d-acq-type')||{}).value === 'regalo') return null; const v = parseFloat(((document.getElementById('d-acq-price')||{}).value || '').replace(',', '.')); return isNaN(v) ? null : v; })(), negozio: (document.getElementById('d-acq-type')||{}).value === 'regalo' ? '' : ((document.getElementById('d-acq-shop')||{}).value || '').trim(), paginaLetta: parseInt((document.getElementById('d-page')||{}).value, 10) || null } : {}),
       completedAt: isDone
         ? (document.getElementById('d-completed-date').value || todayInputValue())
         : (detailItem.completedAt || null),
