@@ -1127,6 +1127,25 @@ body{background:
   #tab-libreria #libreria-sort{flex:1 1 100%!important;width:100%!important}
   #tab-libreria #libreria-view,#tab-libreria #libreria-acq,#tab-libreria #libreria-years{flex:1 1 30%!important;width:30%!important;white-space:nowrap;min-width:0;min-height:44px;padding:6px 4px;font-size:13px;border:1.5px solid var(--border)}
 }
+.cine-views{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
+#tab-cinema .cine-views .chip{width:auto;margin:0;padding:9px 2px;border-radius:12px;font-size:13px;font-weight:700;text-align:center;justify-content:center;white-space:nowrap}
+.disc-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+#tab-cinema .disc-chips .chip{width:auto;margin:0;border-radius:999px;padding:7px 13px;font-weight:600}
+.disc-row{display:flex;gap:8px;margin-bottom:10px}
+.disc-row select{flex:1;min-width:0;min-height:42px}
+.disc-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text2);margin:6px 0 8px}
+.disc-msg{color:var(--text2);text-align:center;padding:28px 8px;grid-column:1/-1}
+.disc-new,.disc-in{position:absolute;top:6px;left:6px;background:var(--cinema);color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:999px}
+.disc-in{top:auto;bottom:6px;background:rgba(17,17,16,.82)}
+.disc-more{display:block;margin:16px auto 0}
+.where-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.where-kind{font-size:12px;color:var(--text2);width:86px}
+.where-row img{width:34px;height:34px;border-radius:8px}
+.where-src{font-size:11px;color:var(--text3)}
+.disc-review{font-size:13px;line-height:1.45;margin-bottom:8px}
+.disc-links{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.disc-links a{text-decoration:none;color:var(--text)}
+#modal-disc .btn-save{background:var(--cinema)}
 </style>
 </head>
 <body>
@@ -1312,6 +1331,39 @@ body{background:
         </div>
         <button class="btn-add-item" id="btn-add-cinema">+ Titolo</button>
       </div>
+      <div class="cine-views" id="cine-views">
+        <button class="chip on" data-view="mine">La mia lista</button>
+        <button class="chip" data-view="sala">Al cinema</button>
+        <button class="chip" data-view="arrivo">In arrivo</button>
+        <button class="chip" data-view="piatt">Piattaforme</button>
+      </div>
+      <div id="cine-disc" style="display:none">
+        <div id="disc-piatt" style="display:none">
+          <div class="disc-chips" id="disc-providers"></div>
+          <div class="disc-row">
+            <select class="sort-sel" id="disc-sort">
+              <option value="pop">Popolari</option>
+              <option value="new">Più recenti</option>
+              <option value="vote">Più votati</option>
+            </select>
+            <select class="sort-sel" id="disc-genre"><option value="">Tutti i generi</option></select>
+            <select class="sort-sel" id="disc-age">
+              <option value="">Tutti gli anni</option>
+              <option value="year">Ultimo anno</option>
+              <option value="2000">2000 – oggi</option>
+              <option value="old">Prima del 2000</option>
+            </select>
+          </div>
+          <div id="disc-mine-wrap" style="display:none">
+            <div class="disc-label">Dalla tua lista, ora disponibili</div>
+            <div class="items-grid" id="disc-mine"></div>
+            <div class="disc-label" style="margin-top:14px">Catalogo</div>
+          </div>
+        </div>
+        <div class="items-grid" id="disc-grid"></div>
+        <button type="button" class="chip disc-more" id="disc-more" style="display:none">Altri titoli</button>
+      </div>
+      <div id="cine-mine">
       <div class="filter-bar">
         <div class="filter-chips" id="cinema-type-chips">
           <button class="chip on" data-type="all">Tutti</button>
@@ -1337,6 +1389,7 @@ body{background:
       <div style="display:none">
       </div>
       <div class="items-grid" id="cinema-grid"></div>
+      </div>
     </div>
 
     <!-- LIBRERIA -->
@@ -1480,6 +1533,16 @@ body{background:
 </div>
 
 <!-- DETAIL MODAL -->
+<div class="modal-bg" id="modal-disc">
+  <div class="modal-box detail-modal-box">
+    <div class="modal-hdr">
+      <div class="modal-title" id="disc-title">Film</div>
+      <button type="button" class="chip" id="disc-close">×</button>
+    </div>
+    <div class="modal-body" id="disc-body"></div>
+  </div>
+</div>
+
 <div class="modal-bg" id="modal-detail">
   <div class="modal-box detail-modal-box">
     <div class="modal-hdr">
@@ -1595,6 +1658,7 @@ onAuthStateChanged(auth, u => {
     if (unsubGoals) unsubGoals();
     if (unsubShelves) unsubShelves();
     if (unsubAuthors) unsubAuthors();
+    if (unsubCineMeta) unsubCineMeta();
   }
 });
 
@@ -1624,6 +1688,12 @@ function subscribe() {
   unsubShelves = onSnapshot(doc(db,'users',uid,'meta','shelves'), snap => {
     shelvesList = snap.exists() ? (snap.data().list || []) : [];
     renderShelfSidebar();
+  });
+
+  if (unsubCineMeta) unsubCineMeta();
+  unsubCineMeta = onSnapshot(doc(db,'users',uid,'meta','cinema'), snap => {
+    myProviders = snap.exists() ? (snap.data().providers || []) : [];
+    if (cineView === 'piatt') loadDisc(true);
   });
 
   if (unsubAuthors) unsubAuthors();
@@ -2507,7 +2577,8 @@ function openDetail(item, ctx) {
           if (dir)  h += `<div class="form-field"><div class="field-label">${isBook?'Autori':'Regia'}</div><div class="detail-info-chip">${esc(dir)}</div></div>`;
           if (act)  h += `<div class="form-field"><div class="field-label">Attori</div><div class="detail-info-chip">${esc(act)}</div></div>`;
           if (prod) h += `<div class="form-field"><div class="field-label">${isBook?'Editore':'Produzione'}</div><div class="detail-info-chip">${esc(prod)}</div></div>`;
-          if (plats.length) h += `<div class="form-field"><div class="field-label">Piattaforme</div><div style="display:flex;flex-wrap:wrap;gap:4px">${plats.map(p=>`<span class="platform-chip">${esc(p)}</span>`).join('')}</div></div>`;
+          if (!isBook && detailItem.tmdbId) h += '<div class="form-field"><div class="field-label">Dove vederlo</div><div id="d-where">Cerco…</div></div>';
+          if (plats.length) h += `<div class="form-field"><div class="field-label">Rete originale</div><div style="display:flex;flex-wrap:wrap;gap:4px">${plats.map(p=>`<span class="platform-chip">${esc(p)}</span>`).join('')}</div></div>`;
           return h;
         })()}
 
@@ -2522,6 +2593,8 @@ function openDetail(item, ctx) {
         </div>
       </div>
     </div>`;
+
+  if (detailCtx !== 'libro' && detailItem.tmdbId) fillWhere(detailItem);
 
   // Mostra/nasconde la data lettura/visione in base allo stato scelto
   document.getElementById('d-status').addEventListener('change', e => {
@@ -3346,6 +3419,265 @@ $('search-results').addEventListener('click', async e => {
     switchTab(item.type === 'libro' ? 'libreria' : 'cinema');
   } catch(err) { toast('Errore: '+err.message); row.style.opacity=''; row.style.pointerEvents=''; }
 });
+
+// ═══════════════ CINEMA: USCITE E PIATTAFORME ══════════════════
+// Dati da TMDB; la disponibilità sulle piattaforme è di JustWatch.
+let unsubCineMeta = null, myProviders = [], allProviders = null;
+let cineView = 'mine', discPage = 1, discSeq = 0, editProviders = false;
+const provCache = new Map();
+
+const isoDay = (offset = 0) => {
+  const d = new Date(); d.setDate(d.getDate() + offset);
+  return d.toLocaleDateString('sv-SE');
+};
+const inList = id => cinemaItems.find(i => i.tmdbId === id && i.type === 'film');
+
+async function tmdbJson(path) {
+  const r = await tmdbFetch(path);
+  if (!r.ok) throw new Error('TMDB ' + r.status);
+  return r.json();
+}
+
+async function whereIT(tmdbId, type) {
+  const key = type + tmdbId;
+  if (!provCache.has(key)) {
+    const d = await tmdbJson(`/${type === 'serie' ? 'tv' : 'movie'}/${tmdbId}/watch/providers`);
+    provCache.set(key, d.results?.IT || {});
+  }
+  return provCache.get(key);
+}
+
+function whereHTML(w) {
+  const rows = [['Abbonamento', w.flatrate], ['Gratis', [...(w.free || []), ...(w.ads || [])]], ['Noleggio', w.rent], ['Acquisto', w.buy]]
+    .filter(([, list]) => list?.length)
+    .map(([label, list]) => `<div class="where-row"><span class="where-kind">${label}</span>${list.map(p =>
+      `<img src="https://image.tmdb.org/t/p/w92${esc(p.logo_path)}" alt="${esc(p.provider_name)}" title="${esc(p.provider_name)}">`).join('')}</div>`);
+  if (!rows.length) return 'Al momento non risulta su nessuna piattaforma in Italia.';
+  return rows.join('') + `<div class="where-src">Dati JustWatch${w.link ? ` · <a href="${esc(w.link)}" target="_blank" rel="noopener">link diretti</a>` : ''}</div>`;
+}
+
+async function fillWhere(item) {
+  const box = document.getElementById('d-where');
+  if (!box) return;
+  try { box.innerHTML = whereHTML(await whereIT(item.tmdbId, item.type)); }
+  catch (e) { box.textContent = 'Non riesco a controllare ora.'; }
+}
+
+function discCard(m, extra = {}) {
+  const src = m.poster_path ? TMDB_IMG + m.poster_path : '';
+  const title = m.title || '';
+  const mine = inList(m.id);
+  const sub = extra.date
+    ? new Date(extra.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })
+    : (m.release_date || '').slice(0, 4);
+  return `<div class="item-card" data-tmdb="${m.id}" data-date="${extra.date || ''}" title="${esc(title)}">
+    <div class="item-poster-wrap">
+      ${src ? `<img class="item-poster-img" src="${esc(src)}" alt="${esc(title)}" loading="lazy">` : `<div class="item-poster-ph">${esc(title[0] || '?')}</div>`}
+      ${extra.isNew ? '<div class="disc-new">NUOVO</div>' : ''}
+      ${mine ? `<div class="disc-in">${mine.status === 'visto' ? '✓ Visto' : 'In lista'}</div>` : ''}
+    </div>
+    <div class="item-info">
+      <div class="item-title">${esc(title)}</div>
+      <div class="item-row">
+        <span class="item-year">${sub}</span>
+        <span class="item-year">${m.vote_count > 20 ? '★ ' + m.vote_average.toFixed(1) : ''}</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+// "Nuovo" = uscita in sala non ancora vista su questo dispositivo
+function markNew(films) {
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem('teca-sala-viste')); } catch (e) {}
+  const fresh = new Set(seen ? films.filter(f => !seen.includes(f.id)).map(f => f.id) : []);
+  try { localStorage.setItem('teca-sala-viste', JSON.stringify([...new Set([...(seen || []), ...films.map(f => f.id)])].slice(-600))); } catch (e) {}
+  return fresh;
+}
+
+function discoverPath() {
+  const q = new URLSearchParams({ language: 'it-IT', region: 'IT', include_adult: 'false', page: discPage, sort_by: 'popularity.desc' });
+  if (cineView === 'sala') {
+    q.set('with_release_type', '2|3');
+    q.set('release_date.gte', isoDay(-45)); q.set('release_date.lte', isoDay(0));
+  } else if (cineView === 'arrivo') {
+    q.set('with_release_type', '2|3');
+    q.set('release_date.gte', isoDay(1)); q.set('release_date.lte', isoDay(180));
+  } else {
+    q.set('watch_region', 'IT');
+    q.set('with_watch_providers', myProviders.join('|'));
+    q.set('with_watch_monetization_types', 'flatrate|free|ads');
+    const sort = $('disc-sort').value, age = $('disc-age').value, genre = $('disc-genre').value;
+    if (genre) q.set('with_genres', genre);
+    if (sort === 'new') { q.set('sort_by', 'primary_release_date.desc'); q.set('primary_release_date.lte', isoDay(0)); q.set('vote_count.gte', '10'); }
+    if (sort === 'vote') { q.set('sort_by', 'vote_average.desc'); q.set('vote_count.gte', '300'); }
+    if (age === 'year') { q.set('primary_release_date.gte', isoDay(-365)); q.set('primary_release_date.lte', isoDay(0)); }
+    if (age === '2000') q.set('primary_release_date.gte', '2000-01-01');
+    if (age === 'old') q.set('primary_release_date.lte', '1999-12-31');
+  }
+  return '/discover/movie?' + q;
+}
+
+async function italianDate(id) {
+  const d = await tmdbJson(`/movie/${id}/release_dates`);
+  const it = (d.results || []).find(r => r.iso_3166_1 === 'IT');
+  return (it?.release_dates || []).filter(r => r.type === 2 || r.type === 3)
+    .map(r => r.release_date.slice(0, 10)).filter(x => x > isoDay(0)).sort()[0] || '';
+}
+
+async function renderProviders() {
+  if (!allProviders) {
+    const [p, g] = await Promise.all([
+      tmdbJson('/watch/providers/movie?language=it-IT&watch_region=IT'),
+      tmdbJson('/genre/movie/list?language=it-IT')
+    ]);
+    allProviders = (p.results || []).sort((a, b) => (a.display_priorities?.IT ?? 999) - (b.display_priorities?.IT ?? 999));
+    $('disc-genre').innerHTML = '<option value="">Tutti i generi</option>' + g.genres.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  }
+  const picking = editProviders || !myProviders.length;
+  const list = picking ? allProviders.slice(0, 24) : allProviders.filter(p => myProviders.includes(p.provider_id));
+  $('disc-providers').innerHTML =
+    (picking ? '<div class="disc-label" style="width:100%">Tocca le piattaforme che hai</div>' : '') +
+    list.map(p => `<button type="button" class="chip${myProviders.includes(p.provider_id) ? ' on' : ''}" ${picking ? `data-prov="${p.provider_id}"` : ''}>${esc(p.provider_name)}</button>`).join('') +
+    `<button type="button" class="chip" data-prov-edit>${picking ? '✓ Fatto' : '✎ Modifica'}</button>`;
+}
+
+async function renderMineAvailable(seq) {
+  const wanted = cinemaItems.filter(i => i.type === 'film' && i.status === 'da_vedere' && i.tmdbId);
+  const found = [];
+  for (let k = 0; k < wanted.length; k += 8) {
+    await Promise.all(wanted.slice(k, k + 8).map(async i => {
+      try {
+        const w = await whereIT(i.tmdbId, 'film');
+        if ([...(w.flatrate || []), ...(w.free || []), ...(w.ads || [])].some(p => myProviders.includes(p.provider_id))) found.push(i);
+      } catch (e) {}
+    }));
+    if (seq !== discSeq) return;
+  }
+  $('disc-mine-wrap').style.display = found.length ? '' : 'none';
+  $('disc-mine').innerHTML = found.map(i => discCard({ id: i.tmdbId, title: i.title, release_date: String(i.year || ''),
+    poster_path: (i.poster || '').startsWith(TMDB_IMG) ? i.poster.slice(TMDB_IMG.length) : null })).join('');
+}
+
+async function loadDisc(reset) {
+  const seq = ++discSeq, grid = $('disc-grid'), view = cineView;
+  if (view === 'mine') return;
+  if (reset) { discPage = 1; grid.innerHTML = '<div class="disc-msg">Carico…</div>'; $('disc-mine-wrap').style.display = 'none'; }
+  $('disc-more').style.display = 'none';
+  $('disc-piatt').style.display = view === 'piatt' ? '' : 'none';
+  try {
+    if (view === 'piatt') {
+      await renderProviders();
+      if (seq !== discSeq) return;
+      if (!myProviders.length) { grid.innerHTML = ''; return; }
+      if (reset) renderMineAvailable(seq);
+    }
+    const d = await tmdbJson(discoverPath());
+    let films = d.results || [], dates = {}, fresh = new Set();
+    if (view === 'arrivo') {
+      await Promise.all(films.map(async f => { dates[f.id] = await italianDate(f.id).catch(() => ''); }));
+      films = films.filter(f => dates[f.id]).sort((a, b) => dates[a.id].localeCompare(dates[b.id]));
+    }
+    if (seq !== discSeq) return;
+    if (view === 'sala') fresh = markNew(films);
+    const html = films.map(f => discCard(f, { date: dates[f.id], isNew: fresh.has(f.id) })).join('');
+    if (reset) grid.innerHTML = html || '<div class="disc-msg">Nessun film trovato.</div>';
+    else grid.insertAdjacentHTML('beforeend', html);
+    if (view === 'arrivo' && !reset) [...grid.children].sort((a, b) => (a.dataset.date || '').localeCompare(b.dataset.date || '')).forEach(c => grid.appendChild(c));
+    $('disc-more').style.display = d.page < d.total_pages ? '' : 'none';
+  } catch (e) {
+    if (seq === discSeq) grid.innerHTML = '<div class="disc-msg">Non riesco a contattare TMDB. Riprova.</div>';
+  }
+}
+
+let discMovie = null;
+async function openDisc(id) {
+  const body = $('disc-body');
+  discMovie = null;
+  $('disc-title').textContent = 'Film';
+  body.innerHTML = 'Carico…';
+  openModal('modal-disc');
+  try {
+    const [m, rev] = await Promise.all([
+      tmdbJson(`/movie/${id}?language=it-IT&append_to_response=credits,videos,watch/providers&include_video_language=it,en`),
+      tmdbJson(`/movie/${id}/reviews?language=en-US`).catch(() => ({ results: [] }))
+    ]);
+    discMovie = m;
+    const year = (m.release_date || '').slice(0, 4);
+    const director = (m.credits?.crew || []).filter(c => c.job === 'Director').map(c => c.name).join(', ');
+    const videos = (m.videos?.results || []).filter(v => v.site === 'YouTube' && v.type === 'Trailer');
+    const trailer = videos.find(v => v.iso_639_1 === 'it') || videos[0];
+    const search = encodeURIComponent(`recensione ${m.title} ${year} film`);
+    const link = (href, label) => `<a class="chip" href="${href}" target="_blank" rel="noopener">${label}</a>`;
+    const mine = inList(m.id);
+    $('disc-title').textContent = m.title;
+    body.innerHTML = `
+      <div class="disc-review">${[year, director && 'di ' + esc(director), m.runtime && m.runtime + ' min'].filter(Boolean).join(' · ')}
+        ${m.vote_count > 20 ? `<br><b>★ ${m.vote_average.toFixed(1)}/10</b> (${m.vote_count} voti TMDB)` : ''}</div>
+      <div class="disc-review">${esc(m.overview || '')}</div>
+      <div class="disc-links">${trailer ? link('https://www.youtube.com/watch?v=' + encodeURIComponent(trailer.key), '▶ Trailer') : ''}</div>
+      <div class="form-field"><div class="field-label">Dove vederlo</div>${whereHTML(m['watch/providers']?.results?.IT || {})}</div>
+      <div class="form-field"><div class="field-label">Recensioni</div>
+        <div class="disc-links">${link('https://www.google.com/search?q=' + search, 'Critica italiana')}${link('https://letterboxd.com/tmdb/' + m.id, 'Letterboxd')}</div>
+        ${(rev.results || []).slice(0, 2).map(r => `<div class="disc-review"><b>${esc(r.author)}</b> (in inglese): ${esc(r.content.slice(0, 260))}${r.content.length > 260 ? '…' : ''}</div>`).join('')}
+      </div>
+      <div class="detail-actions">${mine
+        ? '<button type="button" class="btn-save" disabled>Già nella tua lista</button>'
+        : '<button type="button" class="btn-save" data-add="da_vedere">+ Da vedere</button><button type="button" class="btn-save" data-add="visto">✓ Visto</button>'}</div>`;
+  } catch (e) { body.textContent = 'Non riesco a caricare la scheda. Riprova.'; }
+}
+
+$('disc-body').addEventListener('click', async e => {
+  const b = e.target.closest('[data-add]');
+  const m = discMovie;
+  if (!b || !m || inList(m.id)) return;
+  b.disabled = true;
+  try {
+    await addCinema({
+      tmdbId: m.id, type: 'film', title: m.title, originalTitle: m.original_title || '',
+      year: (m.release_date || '').slice(0, 4), poster: m.poster_path ? TMDB_IMG + m.poster_path : null,
+      overview: m.overview || '', genres: (m.genres || []).map(g => g.name), runtime: m.runtime || 0,
+      director: (m.credits?.crew || []).filter(c => c.job === 'Director').map(c => c.name).join(', '),
+      actors: (m.credits?.cast || []).slice(0, 5).map(c => c.name).join(', '),
+      producer: (m.production_companies || []).slice(0, 2).map(c => c.name).join(', '),
+      status: b.dataset.add, rating: 0, notes: '', isFav: false,
+      ...(b.dataset.add === 'visto' ? { completedAt: new Date() } : {})
+    });
+    closeModal('modal-disc');
+    toast(`✓ "${m.title}" aggiunto!`);
+    document.querySelectorAll(`#cine-disc [data-tmdb="${m.id}"] .item-poster-wrap`).forEach(w =>
+      w.insertAdjacentHTML('beforeend', `<div class="disc-in">${b.dataset.add === 'visto' ? '✓ Visto' : 'In lista'}</div>`));
+  } catch (err) { toast('Errore: ' + err.message); b.disabled = false; }
+});
+$('disc-close').addEventListener('click', () => closeModal('modal-disc'));
+$('modal-disc').addEventListener('click', e => { if (e.target === $('modal-disc')) closeModal('modal-disc'); });
+
+$('cine-views').addEventListener('click', e => {
+  const b = e.target.closest('[data-view]');
+  if (!b) return;
+  cineView = b.dataset.view;
+  editProviders = false;
+  document.querySelectorAll('#cine-views .chip').forEach(x => x.classList.toggle('on', x === b));
+  $('cine-mine').style.display = cineView === 'mine' ? '' : 'none';
+  $('cine-disc').style.display = cineView === 'mine' ? 'none' : '';
+  loadDisc(true);
+});
+$('cine-disc').addEventListener('click', e => {
+  const card = e.target.closest('[data-tmdb]');
+  if (card) openDisc(Number(card.dataset.tmdb));
+});
+$('disc-providers').addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.hasAttribute('data-prov-edit')) { editProviders = !editProviders && !!myProviders.length; loadDisc(true); return; }
+  if (!b.dataset.prov) return;
+  const id = Number(b.dataset.prov);
+  editProviders = true;
+  const list = myProviders.includes(id) ? myProviders.filter(x => x !== id) : [...myProviders, id];
+  await setDoc(doc(db, 'users', user.uid, 'meta', 'cinema'), { providers: list }, { merge: true });
+});
+['disc-sort', 'disc-genre', 'disc-age'].forEach(i => $(i).addEventListener('change', () => loadDisc(true)));
+$('disc-more').addEventListener('click', () => { discPage++; loadDisc(false); });
 
 // ═══════════════ TMDB ══════════════════════════════════════════
 function tmdbFetch(path) {
