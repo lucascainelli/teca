@@ -1081,6 +1081,9 @@ body{background:
 .lib-hero-title{font-family:'Cormorant Garamond',serif;font-size:44px;font-weight:600;letter-spacing:-1.5px;line-height:.9}
 .lib-hero-title em{color:var(--gold);font-style:normal}
 .lib-hero .dash-hero-sub{font-size:18px;margin-top:6px}
+.dash-hero.cine-hero{background:#4A2604;box-shadow:0 10px 26px rgba(168,91,8,.28)}
+.dash-hero.cine-hero::after{background:linear-gradient(100deg,rgba(58,29,3,.95) 0%,rgba(120,65,6,.84) 50%,rgba(196,116,24,.5) 100%)}
+#tab-cinema .cine-hero .btn-add-item{width:auto;flex:none;margin:0;background:#fff;color:var(--cinema);border-radius:999px;padding:11px 18px;font-weight:700}
 #tab-libreria .lib-hero .btn-add-item{width:auto;flex:none;margin:0;background:#fff;color:var(--libreria);border-radius:999px;padding:11px 18px;font-weight:700}
 @media(max-width:640px){
   #tab-libreria .filter-bar{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:8px;align-items:center}
@@ -1096,6 +1099,17 @@ body{background:
   #tab-libreria #libreria-sort,#tab-libreria #libreria-view,#tab-libreria #libreria-acq,#tab-libreria #libreria-search,#tab-libreria #libreria-author{min-height:44px;font-size:14px;background-color:#fff;border:1.5px solid var(--border);color:var(--text)}
   #tab-libreria #libreria-view.on,#tab-libreria #libreria-acq.on{background:var(--libreria);border-color:var(--libreria);color:#fff}
   #tab-libreria #libreria-search::placeholder,#tab-libreria #libreria-author::placeholder{color:var(--text2)}
+}
+@media(max-width:640px){
+  #tab-cinema .filter-bar{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:8px;align-items:center}
+  #tab-cinema .filter-chips{display:grid!important;grid-template-columns:repeat(6,1fr);gap:8px;width:100%;flex:0 0 100%!important;background:none;padding:0;border:none;box-shadow:none;overflow:visible}
+  #tab-cinema .filter-chips .chip{grid-column:span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:auto!important;min-height:60px;margin:0;padding:8px 4px;border-radius:14px;border:1.5px solid var(--border);background:#fff;color:var(--text);font-size:13px;font-weight:600;line-height:1.2;text-align:center}
+  #tab-cinema #cinema-status-chips .chip:nth-child(n+4){grid-column:span 3}
+  #tab-cinema .filter-chips .chip.on{background:var(--cinema);border-color:var(--cinema);color:#fff}
+  #tab-cinema .filter-chips .chip-n{order:-1;margin:0;padding:0;background:none;font-size:18px;font-weight:700;line-height:1;color:var(--cinema)}
+  #tab-cinema .filter-chips .chip.on .chip-n{color:#fff}
+  #tab-cinema #cinema-sort,#tab-cinema #cinema-search{flex:1 1 0!important;width:0!important;min-width:0;max-width:none!important;min-height:44px;font-size:14px;background-color:#fff;border:1.5px solid var(--border);color:var(--text)}
+  #tab-cinema #cinema-search::placeholder{color:var(--text2)}
 }
 </style>
 </head>
@@ -1274,6 +1288,14 @@ body{background:
 
     <!-- CINEMA -->
     <div class="tab-panel" id="tab-cinema">
+      <div class="dash-hero lib-hero cine-hero">
+        <div class="dash-hero-wall" id="cine-hero-wall" aria-hidden="true"></div>
+        <div>
+          <div class="lib-hero-title">Cinema<em>.</em></div>
+          <div class="dash-hero-sub"><span id="ch-film">0</span> film · <span id="ch-serie">0</span> serie</div>
+        </div>
+        <button class="btn-add-item" id="btn-add-cinema">+ Titolo</button>
+      </div>
       <div class="filter-bar">
         <div class="filter-chips" id="cinema-type-chips">
           <button class="chip on" data-type="all">Tutti</button>
@@ -1294,7 +1316,6 @@ body{background:
           <option value="rating">Valutazione</option>
         </select>
         <input type="search" class="search-box" id="cinema-search" placeholder="Filtra...">
-        <button class="btn-add-item" id="btn-add-cinema">+ Aggiungi</button>
       </div>
       <div class="tag-filter-wrap" id="cinema-tag-filters"></div>
       <div style="display:none">
@@ -1785,6 +1806,20 @@ function renderStatusCounts() {
     c.innerHTML = `${esc(c.dataset.label)} <span class="chip-n">${n[k] || 0}</span>`;
   });
 }
+// Numeri sui filtri del Cinema: gli stati seguono il tipo scelto
+function renderCinemaCounts() {
+  const paint = (sel, key, n) => document.querySelectorAll(sel + ' .chip').forEach(c => {
+    if (!c.dataset.label) c.dataset.label = c.textContent.trim();
+    c.innerHTML = `${esc(c.dataset.label)} <span class="chip-n">${n[c.dataset[key]] || 0}</span>`;
+  });
+  const types = { all: cinemaItems.length };
+  cinemaItems.forEach(i => { types[i.type] = (types[i.type] || 0) + 1; });
+  const list = cinemaItems.filter(i => cFilter.type === 'all' || i.type === cFilter.type);
+  const st = { all: list.length, fav: list.filter(i => i.isFav).length };
+  list.forEach(i => { st[i.status] = (st[i.status] || 0) + 1; });
+  paint('#cinema-type-chips', 'type', types);
+  paint('#cinema-status-chips', 'status', st);
+}
 function renderSupportoFilters() {
   const el = $('libreria-supporto-filters');
   if (!el) return;
@@ -1884,6 +1919,9 @@ function updateStats() {
   $('s-serie').textContent = serie;
   $('s-libri').textContent = libri;
   renderHeroWall();
+  renderCinemaCounts();
+  $('ch-film').textContent  = films;
+  $('ch-serie').textContent = serie;
   $('lh-tot').textContent   = libri;
   $('lh-letti').textContent = libriItems.filter(i => i.status === 'letto').length;
   $('nc-cinema').textContent   = cinemaItems.length;
@@ -1905,6 +1943,8 @@ function renderHeroWall() {
   heroKey = key;
   const wall = list => list.map(u => `<img src="${esc(u)}" alt="" onerror="this.remove()">`).join('');
   $('dash-hero-wall').innerHTML = wall(pick);
+  const screen = new Set(cinemaItems.map(i => i.poster || i.cover));
+  $('cine-hero-wall').innerHTML = wall([...new Set(srcs)].filter(u => screen.has(u)).sort((a, b) => heroOrder.get(a) - heroOrder.get(b)).slice(0, 30));
   const books = new Set(libriItems.filter(i => i.status !== 'desiderato').map(i => i.poster || i.cover));
   $('lib-hero-wall').innerHTML = wall([...new Set(srcs)].filter(u => books.has(u)).sort((a, b) => heroOrder.get(a) - heroOrder.get(b)).slice(0, 30));
 }
@@ -3364,7 +3404,7 @@ function switchTab(name) {
 $('cinema-type-chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   $('cinema-type-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
-  b.classList.add('on'); cFilter.type = b.dataset.type; renderCinemaGrid();
+  b.classList.add('on'); cFilter.type = b.dataset.type; renderCinemaCounts(); renderCinemaGrid();
 });
 $('cinema-status-chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
