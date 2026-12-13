@@ -1074,6 +1074,24 @@ body{background:
   .s-badge{font-size:9.5px;padding:2px 6px}
   .item-card{border-radius:12px}
 }
+
+/* ===== TESTATA LIBRERIA ===== */
+.dash-hero.lib-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:22px 18px 18px;box-shadow:0 10px 26px rgba(26,110,60,.28);background:#0F3D22}
+.dash-hero.lib-hero::after{background:linear-gradient(100deg,rgba(10,46,25,.95) 0%,rgba(20,86,47,.82) 50%,rgba(46,154,89,.5) 100%)}
+.lib-hero-title{font-family:'Cormorant Garamond',serif;font-size:44px;font-weight:600;letter-spacing:-1.5px;line-height:.9}
+.lib-hero-title em{color:var(--gold);font-style:normal}
+.lib-hero .dash-hero-sub{font-size:18px;margin-top:6px}
+#tab-libreria .lib-hero .btn-add-item{width:auto;flex:none;margin:0;background:#fff;color:var(--libreria);border-radius:999px;padding:11px 18px;font-weight:700}
+@media(max-width:640px){
+  #tab-libreria .filter-bar{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:8px;align-items:center}
+  #tab-libreria #libreria-status-chips{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;width:100%;max-width:100%;flex:0 0 100%!important;scrollbar-width:none;border-radius:999px}
+  #libreria-status-chips::-webkit-scrollbar{display:none}
+  #tab-libreria #libreria-status-chips .chip{flex:none!important;width:auto!important;white-space:nowrap}
+  #tab-libreria #libreria-sort{flex:1 1 0!important;width:0!important;min-width:0}
+  #tab-libreria #libreria-view,#tab-libreria #libreria-acq{flex:none!important;width:auto!important}
+  #tab-libreria #libreria-search,#tab-libreria #libreria-author{flex:1 1 40%!important;width:40%!important;min-width:0;max-width:none!important}
+  #tab-libreria .fav-authors{margin-bottom:14px}
+}
 </style>
 </head>
 <body>
@@ -1317,6 +1335,14 @@ body{background:
           <div class="tag-filter-wrap sidebar-tags" id="libreria-tag-filters"></div>
         </aside>
         <div class="libreria-content">
+          <div class="dash-hero lib-hero">
+            <div class="dash-hero-wall" id="lib-hero-wall" aria-hidden="true"></div>
+            <div>
+              <div class="lib-hero-title">Libreria<em>.</em></div>
+              <div class="dash-hero-sub"><span id="lh-tot">0</span> libri · <span id="lh-letti">0</span> letti</div>
+            </div>
+            <button class="btn-add-item" id="btn-add-libreria">+ Libro</button>
+          </div>
           <div class="fav-authors" id="fav-authors"></div>
           <div class="filter-bar">
             <div class="filter-chips" id="libreria-status-chips">
@@ -1340,7 +1366,6 @@ body{background:
             <button class="chip" id="libreria-acq" title="Cronologia acquisti">🧾 Acquisti</button>
             <input type="search" class="search-box" id="libreria-search" placeholder="Filtra titoli...">
             <input type="search" class="search-box" id="libreria-author" placeholder="Cerca autore..." style="max-width:180px">
-            <button class="btn-add-item" id="btn-add-libreria">+ Aggiungi libro</button>
           </div>
           <div class="items-grid" id="libreria-grid"></div>
         </div>
@@ -1854,6 +1879,8 @@ function updateStats() {
   $('s-serie').textContent = serie;
   $('s-libri').textContent = libri;
   renderHeroWall();
+  $('lh-tot').textContent   = libri;
+  $('lh-letti').textContent = libriItems.filter(i => i.status === 'letto').length;
   $('nc-cinema').textContent   = cinemaItems.length;
   $('nc-libreria').textContent = libriItems.filter(i => i.status !== 'desiderato').length;
 }
@@ -1871,7 +1898,10 @@ function renderHeroWall() {
   const key = pick.join('|');
   if (key === heroKey) return;
   heroKey = key;
-  $('dash-hero-wall').innerHTML = pick.map(u => `<img src="${esc(u)}" alt="" onerror="this.remove()">`).join('');
+  const wall = list => list.map(u => `<img src="${esc(u)}" alt="" onerror="this.remove()">`).join('');
+  $('dash-hero-wall').innerHTML = wall(pick);
+  const books = new Set(libriItems.filter(i => i.status !== 'desiderato').map(i => i.poster || i.cover));
+  $('lib-hero-wall').innerHTML = wall([...new Set(srcs)].filter(u => books.has(u)).sort((a, b) => heroOrder.get(a) - heroOrder.get(b)).slice(0, 30));
 }
 
 // I tre riquadri aprono la sezione corrispondente
