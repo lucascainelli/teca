@@ -1084,13 +1084,18 @@ body{background:
 #tab-libreria .lib-hero .btn-add-item{width:auto;flex:none;margin:0;background:#fff;color:var(--libreria);border-radius:999px;padding:11px 18px;font-weight:700}
 @media(max-width:640px){
   #tab-libreria .filter-bar{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:8px;align-items:center}
-  #tab-libreria #libreria-status-chips{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;width:100%;max-width:100%;flex:0 0 100%!important;scrollbar-width:none;border-radius:999px}
-  #libreria-status-chips::-webkit-scrollbar{display:none}
-  #tab-libreria #libreria-status-chips .chip{flex:none!important;width:auto!important;white-space:nowrap}
+  #tab-libreria #libreria-status-chips{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;flex:0 0 100%!important;background:none;padding:0;border:none;box-shadow:none;overflow:visible}
+  #tab-libreria #libreria-status-chips .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:auto!important;min-height:60px;margin:0;padding:8px 4px;border-radius:14px;border:1.5px solid var(--border);background:#fff;color:var(--text);font-size:13px;line-height:1.2;text-align:center}
+  #tab-libreria #libreria-status-chips .chip.on{background:var(--libreria);border-color:var(--libreria);color:#fff}
+  #libreria-status-chips .chip-n{order:-1;margin:0;padding:0;background:none;font-size:18px;font-weight:700;line-height:1;color:var(--libreria)}
+  #libreria-status-chips .chip.on .chip-n{background:none;color:#fff}
   #tab-libreria #libreria-sort{flex:1 1 0!important;width:0!important;min-width:0}
   #tab-libreria #libreria-view,#tab-libreria #libreria-acq{flex:none!important;width:auto!important}
   #tab-libreria #libreria-search,#tab-libreria #libreria-author{flex:1 1 40%!important;width:40%!important;min-width:0;max-width:none!important}
   #tab-libreria .fav-authors{margin-bottom:14px}
+  #tab-libreria #libreria-sort,#tab-libreria #libreria-view,#tab-libreria #libreria-acq,#tab-libreria #libreria-search,#tab-libreria #libreria-author{min-height:44px;font-size:14px;background-color:#fff;border:1.5px solid var(--border);color:var(--text)}
+  #tab-libreria #libreria-view.on,#tab-libreria #libreria-acq.on{background:var(--libreria);border-color:var(--libreria);color:#fff}
+  #tab-libreria #libreria-search::placeholder,#tab-libreria #libreria-author::placeholder{color:var(--text2)}
 }
 </style>
 </head>
