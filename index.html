@@ -1921,6 +1921,7 @@ function renderDashList(key, items, ctx) {
     const titleEl = document.createElement('span');
     titleEl.className = 'dash-item-title';
     titleEl.textContent = item.title || '';
+    if (item.status === 'in_lettura' && item.paginaLetta) titleEl.textContent += ' · pag. ' + item.paginaLetta;
     row.appendChild(titleEl);
     wrap.appendChild(row);
   });
@@ -2210,6 +2211,7 @@ function cardHTML(item, ctx) {
         <span class="s-badge s-${item.status}">${statusLabel(item.status)}</span>
       </div>
       ${stars ? `<div class="item-stars">${stars}</div>` : ''}
+      ${item.status==='in_lettura' && item.paginaLetta ? `<div class="item-rec">🔖 pag. ${esc(item.paginaLetta)}</div>` : ''}
       ${(item.consigliatoDa||[]).length ? `<div class="item-rec">da ${esc(item.consigliatoDa.join(', '))}</div>` : ''}
       ${tagHTML}
       ${progHTML}
@@ -2320,6 +2322,11 @@ function openDetail(item, ctx) {
         <div class="detail-meta">${esc(meta)}</div>
         ${detailItem.overview ? `<div class="detail-overview">${esc(detailItem.overview)}</div>` : ''}
 
+        ${isBook ? `<div class="form-field" id="d-page-wrap" style="display:${(detailItem.status==='in_lettura'||(detailItem.paginaLetta&&detailItem.status!=='letto'))?'block':'none'}">
+          <div class="field-label">Ultima pagina letta${detailItem.pageCount ? ' (di '+esc(detailItem.pageCount)+')' : ''}</div>
+          <input type="number" inputmode="numeric" min="0" step="1" class="field-select" id="d-page" placeholder="Es. 124" value="${esc(detailItem.paginaLetta||'')}">
+        </div>` : ''}
+
         ${isBook ? `<div class="form-field" id="d-started-wrap" style="display:${(detailItem.status==='in_lettura'||detailItem.status==='letto')?'block':'none'}">
           <div class="field-label">Data inizio lettura</div>
           <input type="date" class="field-select" id="d-started-date"
@@ -2377,6 +2384,12 @@ function openDetail(item, ctx) {
     wrap.style.display = isDone ? 'block' : 'none';
     const dateInp = document.getElementById('d-completed-date');
     if (isDone && !dateInp.value) dateInp.value = todayInputValue();
+
+    const pageWrap = document.getElementById('d-page-wrap');
+    if (pageWrap) {
+      const hasPage = document.getElementById('d-page').value && e.target.value !== 'letto';
+      pageWrap.style.display = (e.target.value === 'in_lettura' || hasPage) ? 'block' : 'none';
+    }
 
     const startedWrap = document.getElementById('d-started-wrap');
     if (startedWrap) {
@@ -2484,7 +2497,7 @@ function openDetail(item, ctx) {
       notes:  document.getElementById('d-notes').value,
       rating: curRating,
       tags:   curTags,
-      ...(isBook ? { shelves: curShelves, consigliatoDa: ((document.getElementById('d-rec')||{}).value || '').split(',').map(x => x.trim()).filter(Boolean), supporto: (document.getElementById('d-supporto')||{}).value || '', dataAcquisto: (document.getElementById('d-acq-date')||{}).value || null, prezzo: (() => { const v = parseFloat(((document.getElementById('d-acq-price')||{}).value || '').replace(',', '.')); return isNaN(v) ? null : v; })(), negozio: ((document.getElementById('d-acq-shop')||{}).value || '').trim() } : {}),
+      ...(isBook ? { shelves: curShelves, consigliatoDa: ((document.getElementById('d-rec')||{}).value || '').split(',').map(x => x.trim()).filter(Boolean), supporto: (document.getElementById('d-supporto')||{}).value || '', dataAcquisto: (document.getElementById('d-acq-date')||{}).value || null, prezzo: (() => { const v = parseFloat(((document.getElementById('d-acq-price')||{}).value || '').replace(',', '.')); return isNaN(v) ? null : v; })(), negozio: ((document.getElementById('d-acq-shop')||{}).value || '').trim(), paginaLetta: parseInt((document.getElementById('d-page')||{}).value, 10) || null } : {}),
       completedAt: isDone
         ? (document.getElementById('d-completed-date').value || todayInputValue())
         : (detailItem.completedAt || null),
