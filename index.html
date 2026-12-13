@@ -1111,6 +1111,22 @@ body{background:
   #tab-cinema #cinema-sort,#tab-cinema #cinema-search{flex:1 1 0!important;width:0!important;min-width:0;max-width:none!important;min-height:44px;font-size:14px;background-color:#fff;border:1.5px solid var(--border);color:var(--text)}
   #tab-cinema #cinema-search::placeholder{color:var(--text2)}
 }
+
+/* ===== LIBRI PER ANNO ===== */
+.year-chart{grid-column:1/-1;background:var(--surface);border-radius:16px;box-shadow:var(--shadow-sm);padding:8px}
+.year-row{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px;border-radius:10px;font-family:inherit;color:var(--text);text-align:left}
+.year-row.on{background:var(--libreria-bg)}
+.year-l{width:86px;flex:none;font-size:14px;font-weight:700}
+.year-track{flex:1;height:14px;background:var(--bg2);border-radius:7px;overflow:hidden}
+.year-track span{display:block;height:100%;background:var(--libreria);border-radius:7px}
+.year-row.nodate .year-l{font-weight:500;color:var(--text2)}
+.year-row.nodate .year-track span{background:var(--text3)}
+.year-n{width:36px;flex:none;text-align:right;font-size:16px;font-weight:700}
+#tab-libreria #libreria-years.on{background:var(--libreria);border-color:var(--libreria);color:#fff}
+@media(max-width:640px){
+  #tab-libreria #libreria-sort{flex:1 1 100%!important;width:100%!important}
+  #tab-libreria #libreria-view,#tab-libreria #libreria-acq,#tab-libreria #libreria-years{flex:1 1 0!important;width:0!important;min-width:0;min-height:44px;padding:6px 4px;font-size:13px;border:1.5px solid var(--border)}
+}
 </style>
 </head>
 <body>
@@ -1390,6 +1406,7 @@ body{background:
             </select>
             <button class="chip" id="libreria-view" title="Mostra solo le copertine">🖼 Copertine</button>
             <button class="chip" id="libreria-acq" title="Cronologia acquisti">🧾 Acquisti</button>
+            <button class="chip" id="libreria-years" title="Libri letti anno per anno">📅 Per anno</button>
             <input type="search" class="search-box" id="libreria-search" placeholder="Filtra titoli...">
             <input type="search" class="search-box" id="libreria-author" placeholder="Cerca autore..." style="max-width:180px">
           </div>
@@ -2192,7 +2209,8 @@ function renderCinemaGrid() {
 
 function renderLibriGrid() {
   let items = [...libriItems];
-  if (lFilter.status === 'fav') items = items.filter(i => i.isFav && i.status !== 'desiderato');
+  if (lFilter.years) items = items.filter(i => i.status === 'letto');
+  else if (lFilter.status === 'fav') items = items.filter(i => i.isFav && i.status !== 'desiderato');
   else if (lFilter.status === 'all') items = items.filter(i => i.status !== 'desiderato');
   else items = items.filter(i => i.status === lFilter.status);
   if (lFilter.rec) items = items.filter(i => (i.consigliatoDa || []).includes(lFilter.rec));
@@ -2217,7 +2235,9 @@ function renderLibriGrid() {
   renderShelfSidebar();
   let libriHTML = '';
   let acqCount = 0;
-  if (lFilter.acq) {
+  if (lFilter.years) {
+    libriHTML = yearsHTML(items);
+  } else if (lFilter.acq) {
     const eur = n => n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
     const dated = items.filter(i => i.dataAcquisto).sort((a, b) => b.dataAcquisto.localeCompare(a.dataAcquisto));
     acqCount = dated.length;
@@ -2261,6 +2281,7 @@ function renderLibriGrid() {
   $('libreria-grid').classList.toggle('acq-view', !!lFilter.acq);
   $('libreria-acq').classList.toggle('on', !!lFilter.acq);
   $('libreria-view').classList.toggle('on', !!lFilter.coversOnly);
+  $('libreria-years').classList.toggle('on', !!lFilter.years);
   $('libreria-grid').innerHTML = lFilter.acq && !acqCount
     ? `<div class="empty-state"><div class="empty-icon">🧾</div><div class="empty-title">Nessun acquisto registrato</div><div class="empty-sub">Apri un libro e compila "Acquisto" (data, prezzo, negozio).</div></div>`
     : items.length
@@ -2270,6 +2291,32 @@ function renderLibriGrid() {
         <div class="empty-title">Nessun libro</div>
         <div class="empty-sub">${lFilter.status === 'desiderato' ? 'La lista dei desideri è vuota.' : 'Premi Aggiungi libro per cercare.'}</div>
        </div>`;
+}
+
+// Libri letti anno per anno: conta solo la data di lettura, mai quella dell'ultimo salvataggio
+function yearsHTML(items) {
+  const by = new Map();
+  items.forEach(b => {
+    const k = b.completedAt ? String(tsYear(b.completedAt)) : 'senza';
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(b);
+  });
+  if (!by.size) return '';
+  const keys = [...by.keys()].sort((a, b) => a === 'senza' ? 1 : b === 'senza' ? -1 : b - a);
+  const sel = by.has(lFilter.year) ? lFilter.year : keys[0];
+  const max = Math.max(...keys.filter(k => k !== 'senza').map(k => by.get(k).length), 1);
+  const label = k => k === 'senza' ? 'Senza data' : k;
+  const rows = keys.map(k => {
+    const n = by.get(k).length;
+    return `<button type="button" class="year-row${k === sel ? ' on' : ''}${k === 'senza' ? ' nodate' : ''}" data-year="${k}">
+      <span class="year-l">${label(k)}</span>
+      <span class="year-track"><span style="width:${Math.min(100, n / max * 100)}%"></span></span>
+      <span class="year-n">${n}</span>
+    </button>`;
+  }).join('');
+  const books = [...by.get(sel)].sort((a, b) => sel === 'senza' ? a.title.localeCompare(b.title) : toDateInputValue(b.completedAt).localeCompare(toDateInputValue(a.completedAt)));
+  return `<div class="year-chart">${rows}</div>
+    <div class="grid-section sec-letti">${label(sel)} <span>${books.length}</span></div>` + books.map(b => cardHTML(b, 'libro')).join('');
 }
 
 function cardHTML(item, ctx) {
@@ -3417,7 +3464,7 @@ $('cinema-search').addEventListener('input', e => { cFilter.q = e.target.value; 
 $('libreria-status-chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   $('libreria-status-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
-  b.classList.add('on'); lFilter.status = b.dataset.status; renderLibriGrid();
+  b.classList.add('on'); lFilter.status = b.dataset.status; lFilter.years = false; renderLibriGrid();
 });
 try { lFilter.coversOnly = localStorage.getItem('teca-covers-only') === '1'; } catch(e) {}
 $('libreria-view').addEventListener('click', () => {
@@ -3431,7 +3478,14 @@ $('sb-toggle').addEventListener('click', () => {
   $('sb-toggle').classList.toggle('on', on);
   $('sb-toggle').textContent = on ? '✕ Chiudi' : '☰ Scaffali, autori e tag';
 });
-$('libreria-acq').addEventListener('click', () => { lFilter.acq = !lFilter.acq; renderLibriGrid(); });
+$('libreria-acq').addEventListener('click', () => { lFilter.acq = !lFilter.acq; lFilter.years = false; renderLibriGrid(); });
+$('libreria-years').addEventListener('click', () => { lFilter.years = !lFilter.years; lFilter.acq = false; lFilter.year = null; renderLibriGrid(); });
+$('libreria-grid').addEventListener('click', e => {
+  const r = e.target.closest('.year-row');
+  if (!r) return;
+  lFilter.year = r.dataset.year;
+  renderLibriGrid();
+});
 $('libreria-grid').addEventListener('click', e => {
   const r = e.target.closest('.acq-row');
   if (!r) return;
