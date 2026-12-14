@@ -531,6 +531,7 @@ img{display:block;max-width:100%}
 .s-vorrei_leggere{background:#FEF3C7;color:#92400E}
 .s-desiderato{background:#FCE7F3;color:#9D174D}
 .s-abbandonato{background:#FEE2E2;color:#991B1B}
+.item-page-badge{position:absolute;left:5px;bottom:5px;z-index:2;background:rgba(17,17,16,.82);color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;pointer-events:none}
 .item-rec{font-size:10.5px;color:var(--text3);margin-top:3px;line-height:1.3;font-style:italic}
 .s-in_visione,.s-in_lettura{background:#DBEAFE;color:var(--info)}
 .item-stars{font-size:10px;color:var(--gold);letter-spacing:-0.5px;margin-top:3px}
@@ -2101,7 +2102,7 @@ function renderDashList(key, items, ctx) {
     const titleEl = document.createElement('span');
     titleEl.className = 'dash-item-title';
     titleEl.textContent = item.title || '';
-    if (item.status === 'in_lettura' && item.paginaLetta) titleEl.textContent += ' · pag. ' + item.paginaLetta;
+    if (item.status !== 'letto' && item.paginaLetta) titleEl.textContent += ' · pag. ' + item.paginaLetta;
     row.appendChild(titleEl);
     wrap.appendChild(row);
   });
@@ -2413,6 +2414,7 @@ function cardHTML(item, ctx) {
         : ''}
       <div class="item-poster-ph" style="${src ? 'display:none' : ''}">${esc(item.title[0]||'?')}</div>
       ${item.isFav ? '<div class="item-fav-badge">⭐</div>' : ''}
+      ${item.paginaLetta && item.status!=='letto' ? `<div class="item-page-badge">🔖 pag. ${esc(item.paginaLetta)}</div>` : ''}
     </div>
     <div class="item-info">
       <div class="item-title">${esc(item.title)}</div>
@@ -2421,7 +2423,6 @@ function cardHTML(item, ctx) {
         <span class="s-badge s-${item.status}">${statusLabel(item.status)}</span>
       </div>
       ${stars ? `<div class="item-stars">${stars}</div>` : ''}
-      ${item.status==='in_lettura' && item.paginaLetta ? `<div class="item-rec">🔖 pag. ${esc(item.paginaLetta)}</div>` : ''}
       ${(item.consigliatoDa||[]).length ? `<div class="item-rec">da ${esc(item.consigliatoDa.join(', '))}</div>` : ''}
       ${isGift(item) ? `<div class="item-rec">🎁 ${item.regalatoDa ? 'da ' + esc(item.regalatoDa) : 'regalo'}</div>` : ''}
       ${tagHTML}
@@ -2538,7 +2539,7 @@ function openDetail(item, ctx) {
         <div class="detail-meta">${esc(meta)}</div>
         ${detailItem.overview ? `<div class="detail-overview">${esc(detailItem.overview)}</div>` : ''}
 
-        ${isBook ? `<div class="form-field" id="d-page-wrap" style="display:${(detailItem.status==='in_lettura'||(detailItem.paginaLetta&&detailItem.status!=='letto'))?'block':'none'}">
+        ${isBook ? `<div class="form-field">
           <div class="field-label">Ultima pagina letta${detailItem.pageCount ? ' (di '+esc(detailItem.pageCount)+')' : ''}</div>
           <input type="number" inputmode="numeric" min="0" step="1" class="field-select" id="d-page" placeholder="Es. 124" value="${esc(detailItem.paginaLetta||'')}">
         </div>` : ''}
@@ -2603,12 +2604,6 @@ function openDetail(item, ctx) {
     wrap.style.display = isDone ? 'block' : 'none';
     const dateInp = document.getElementById('d-completed-date');
     if (isDone && !dateInp.value) dateInp.value = todayInputValue();
-
-    const pageWrap = document.getElementById('d-page-wrap');
-    if (pageWrap) {
-      const hasPage = document.getElementById('d-page').value && e.target.value !== 'letto';
-      pageWrap.style.display = (e.target.value === 'in_lettura' || hasPage) ? 'block' : 'none';
-    }
 
     const startedWrap = document.getElementById('d-started-wrap');
     if (startedWrap) {
