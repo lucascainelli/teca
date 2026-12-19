@@ -450,6 +450,9 @@ img{display:block;max-width:100%}
 }
 /* vista solo copertine */
 .items-grid.covers-only{gap:20px 16px}
+.items-grid.reorder .item-card{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.items-grid.reorder .item-card img{-webkit-user-drag:none;pointer-events:none}
+.items-grid .drag-ghost{opacity:.35}
 .items-grid.covers-only .item-card{background:none;box-shadow:none;overflow:visible}
 .items-grid.covers-only .item-info{display:none}
 .items-grid.covers-only .item-poster-wrap{border-radius:3px;box-shadow:0 4px 14px rgba(0,0,0,.22)}
@@ -1147,6 +1150,7 @@ body{background:
 .disc-links a{text-decoration:none;color:var(--text)}
 #modal-disc .btn-save{background:var(--cinema)}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 </head>
 <body>
 
@@ -1457,6 +1461,7 @@ body{background:
               <option value="alpha">A–Z</option>
               <option value="year">Anno ↓</option>
               <option value="rating">Valutazione</option>
+              <option value="manual">✋ Mio ordine</option>
             </select>
             <button class="chip" id="libreria-view" title="Mostra solo le copertine">🖼 Copertine</button>
             <button class="chip" id="libreria-acq" title="Cronologia acquisti">🧾 Acquisti</button>
@@ -2334,7 +2339,7 @@ function renderLibriGrid() {
     }).join('');
     const tot = dated.reduce((a, b) => a + (typeof b.prezzo === 'number' ? b.prezzo : 0), 0);
     if (dated.length) libriHTML = `<div style="font-size:12.5px;color:var(--text3)">${dated.length - dated.filter(isGift).length} acquisti${dated.some(isGift) ? ' · ' + dated.filter(isGift).length + ' regali' : ''}${tot ? ' · totale ' + eur(tot) : ''} · ${items.length - dated.length} senza data</div>` + libriHTML;
-  } else if (lFilter.status === 'all') {
+  } else if (lFilter.status === 'all' && lFilter.sort !== 'manual') {
     // vista "Tutti": prima In lettura, poi Da leggere, poi gli altri
     const groups = [
       ['In lettura',   items.filter(i => i.status === 'in_lettura')],
@@ -2352,6 +2357,9 @@ function renderLibriGrid() {
   }
   $('libreria-grid').classList.toggle('covers-only', !!lFilter.coversOnly && !lFilter.acq);
   $('libreria-grid').classList.toggle('acq-view', !!lFilter.acq);
+  const canReorder = lFilter.sort === 'manual' && !lFilter.acq && !lFilter.years;
+  $('libreria-grid').classList.toggle('reorder', canReorder);
+  if (libSortable) libSortable.option('disabled', !canReorder);
   $('libreria-acq').classList.toggle('on', !!lFilter.acq);
   $('libreria-view').classList.toggle('on', !!lFilter.coversOnly);
   $('libreria-years').classList.toggle('on', !!lFilter.years);
@@ -3827,6 +3835,34 @@ $('libreria-grid').addEventListener('click', e => {
   const it = libriItems.find(i => i.id === r.dataset.id);
   if (it) openDetail(it, 'libro');
 });
+// Ordine libero: trascina le copertine (anche a tocco prolungato su telefono)
+let libSortable = null;
+if (window.Sortable) {
+  libSortable = Sortable.create($('libreria-grid'), {
+    draggable: '.item-card', animation: 150, forceFallback: true,
+    delay: 220, delayOnTouchOnly: true, touchStartThreshold: 8,
+    ghostClass: 'drag-ghost', disabled: true,
+    onEnd: ev => { if (ev.oldIndex !== ev.newIndex) saveManualOrder(); }
+  });
+}
+async function saveManualOrder() {
+  const ids = [...$('libreria-grid').querySelectorAll('.item-card')].map(c => c.dataset.id);
+  const vis = new Set(ids), byId = new Map(libriItems.map(i => [i.id, i]));
+  let k = 0;
+  const next = sortArr(libriItems, 'manual').map(i => vis.has(i.id) ? byId.get(ids[k++]) : i);
+  const changed = [];
+  next.forEach((it, n) => { if (it.ordine !== n + 1) { it.ordine = n + 1; changed.push(it); } });
+  if (!changed.length) return;
+  setSyncing(true);
+  try {
+    for (let i = 0; i < changed.length; i += 400) {
+      const batch = writeBatch(db);
+      changed.slice(i, i + 400).forEach(it => batch.update(doc(db,'users',user.uid,'libri',it.id), { ordine: it.ordine }));
+      await batch.commit();
+    }
+  } catch (err) { console.error(err); alert('Ordine non salvato: riprova.'); }
+  setSyncing(false);
+}
 $('libreria-sort').addEventListener('change', e => { lFilter.sort = e.target.value; renderLibriGrid(); });
 $('libreria-author').addEventListener('input', e => { lFilter.author = e.target.value; renderLibriGrid(); });
 $('libreria-search').addEventListener('input', e => { lFilter.q = e.target.value; renderLibriGrid(); });
@@ -3965,6 +4001,13 @@ function sortArr(arr, by) {
   if (by === 'alpha')  return copy.sort((a,b) => a.title.localeCompare(b.title,'it'));
   if (by === 'year')   return copy.sort((a,b) => (b.year||0)-(a.year||0));
   if (by === 'rating') return copy.sort((a,b) => (b.rating||0)-(a.rating||0));
+  if (by === 'manual') return copy.sort((a,b) => {
+    const x = typeof a.ordine === 'number', y = typeof b.ordine === 'number';
+    if (!x && !y) return 0;
+    if (!x) return -1;   // libri nuovi, non ancora messi in ordine: in cima
+    if (!y) return 1;
+    return a.ordine - b.ordine;
+  });
   return copy; // 'recent' — already sorted by Firestore
 }
 function setSyncing(v) {
