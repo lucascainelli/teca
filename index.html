@@ -132,7 +132,7 @@ img{display:block;max-width:100%}
 }
 .nav-tab:hover{color:var(--text)}
 .nav-tab[data-tab="dashboard"].active{color:var(--accent);border-bottom-color:var(--accent)}
-.nav-tab[data-tab="cinema"].active{color:var(--cinema);border-bottom-color:var(--cinema)}
+.nav-tab[data-tab="film"].active,.nav-tab[data-tab="serie"].active{color:var(--cinema);border-bottom-color:var(--cinema)}
 .nav-tab[data-tab="libreria"].active{color:var(--libreria);border-bottom-color:var(--libreria)}
 .nav-count{
   background:var(--bg2);color:var(--text3);
@@ -1192,8 +1192,8 @@ body{background:
   :root{--header-h:58px;--page-gut:12px}
   .app-header{padding:0 12px}
   .app-header .app-logo{font-size:29px;margin-right:6px;padding-bottom:4px}
-  .app-header .nav-tab{padding:0 8px;font-size:14px}
-  .app-header .nav-tab.active::after{left:8px;right:8px}
+  .app-header .nav-tab{padding:0 6px;font-size:14px}
+  .app-header .nav-tab.active::after{left:6px;right:6px}
   .app-header .nav-ico,.app-header .nav-count{display:none}
   .app-header .header-right{height:34px;align-self:center}
   .app-header .user-avatar{width:34px;height:34px}
@@ -1401,8 +1401,11 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
     <div class="app-logo">Teca<em>.</em></div>
     <nav class="app-nav">
       <button class="nav-tab active" data-tab="dashboard"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z"/></svg>Dashboard</button>
-      <button class="nav-tab" data-tab="cinema">
-        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3 12h18"/></svg>Cinema <span class="nav-count" id="nc-cinema">0</span>
+      <button class="nav-tab" data-tab="film">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3 12h18"/></svg>Film <span class="nav-count" id="nc-film">0</span>
+      </button>
+      <button class="nav-tab" data-tab="serie">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12.5" rx="2"/><path d="M8 3l4 4.5L16 3"/></svg>Serie <span class="nav-count" id="nc-serie">0</span>
       </button>
       <button class="nav-tab" data-tab="libreria">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM8 4h4v16H8zM13.2 5.2l3.9-1 3.9 14.8-3.9 1z"/></svg>Libreria <span class="nav-count" id="nc-libreria">0</span>
@@ -1468,10 +1471,10 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
       <div class="dash-hero lib-hero cine-hero">
         <div class="dash-hero-wall" id="cine-hero-wall" aria-hidden="true"></div>
         <div>
-          <div class="lib-hero-title">Cinema<em>.</em></div>
-          <div class="dash-hero-sub"><span id="ch-film">0</span> film · <span id="ch-serie">0</span> serie</div>
+          <div class="lib-hero-title"><span id="ch-tit">Film</span><em>.</em></div>
+          <div class="dash-hero-sub"><span id="ch-sub"></span></div>
         </div>
-        <button class="btn-add-item" id="btn-add-cinema">+ Titolo</button>
+        <button class="btn-add-item" id="btn-add-cinema">+ Film</button>
       </div>
       <div class="cine-views" id="cine-views">
         <button class="chip on" data-view="mine">La mia lista</button>
@@ -1507,11 +1510,6 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
       </div>
       <div id="cine-mine">
       <div class="filter-bar">
-        <div class="filter-chips" id="cinema-type-chips">
-          <button class="chip on" data-type="all">Tutti</button>
-          <button class="chip" data-type="film">🎬 Film</button>
-          <button class="chip" data-type="serie">📺 Serie</button>
-        </div>
         <div class="filter-chips" id="cinema-status-chips">
           <button class="chip on" data-status="all">Tutti</button>
           <button class="chip" data-status="visto">Visti</button>
@@ -1767,7 +1765,7 @@ let favAuthors = [];   // [{ name, photo }]
 let unsubAuthors;
 let shelfEditMode = false;
 let unsubShelves;
-let cFilter     = { type:'all', status:'all', sort:'recent', q:'', tag:'' };
+let cFilter     = { type:'film', status:'all', sort:'recent', q:'', tag:'' };
 let lFilter     = { status:'all', sort:'recent', q:'', tag:'', author:'', shelf:'', supporto:'', rec:'' };
 // Ambito della Libreria: i libri della lista dei desideri restano fuori da conteggi e filtri finché non si apre "Desideri"
 function libriScope() { return lFilter.status === 'desiderato' ? libriItems.filter(i => i.status === 'desiderato') : libriItems.filter(i => i.status !== 'desiderato'); }
@@ -2001,7 +1999,7 @@ $('shelf-list').addEventListener('focusout', e => {
 function renderTagFilters(ctx) {
   const el = $(ctx+'-tag-filters');
   if (!el) return;
-  const items = ctx === 'cinema' ? cinemaItems : libriScope();
+  const items = ctx === 'cinema' ? cinemaItems.filter(i => i.type === cFilter.type) : libriScope();
   const tagCounts = {};
   items.forEach(i => (i.tags||[]).forEach(t => { tagCounts[t] = (tagCounts[t]||0)+1; }));
   let tags = Object.keys(tagCounts).sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
@@ -2053,13 +2051,14 @@ function renderCinemaCounts() {
     if (!c.dataset.label) c.dataset.label = c.textContent.trim();
     c.innerHTML = `${esc(c.dataset.label)} <span class="chip-n">${n[c.dataset[key]] || 0}</span>`;
   });
-  const types = { all: cinemaItems.length };
-  cinemaItems.forEach(i => { types[i.type] = (types[i.type] || 0) + 1; });
   const list = cinemaItems.filter(i => cFilter.type === 'all' || i.type === cFilter.type);
   const st = { all: list.length, fav: list.filter(i => i.isFav).length };
   list.forEach(i => { st[i.status] = (st[i.status] || 0) + 1; });
-  paint('#cinema-type-chips', 'type', types);
   paint('#cinema-status-chips', 'status', st);
+  const visti = st.visto || 0;
+  $('ch-sub').textContent = cFilter.type === 'serie'
+    ? `${list.length} serie · ${st.in_visione || 0} in visione`
+    : `${list.length} film · ${visti} ${visti === 1 ? 'visto' : 'visti'}`;
 }
 function renderSupportoFilters() {
   const el = $('libreria-supporto-filters');
@@ -2158,11 +2157,10 @@ function updateStats() {
   const libri  = libriItems.filter(i => i.status !== 'desiderato').length;
   renderHeroWall();
   renderCinemaCounts();
-  $('ch-film').textContent  = films;
-  $('ch-serie').textContent = serie;
   $('lh-tot').textContent   = libri;
   $('lh-letti').textContent = libriItems.filter(i => i.status === 'letto').length;
-  $('nc-cinema').textContent   = cinemaItems.length;
+  $('nc-film').textContent     = films;
+  $('nc-serie').textContent    = serie;
   $('nc-libreria').textContent = libriItems.filter(i => i.status !== 'desiderato').length;
 }
 
@@ -2175,11 +2173,11 @@ function renderHeroWall() {
     .map(i => i.poster || i.cover).filter(Boolean);
   srcs.forEach(u => { if (!heroOrder.has(u)) heroOrder.set(u, Math.random()); });
   const pick = [...new Set(srcs)].sort((a, b) => heroOrder.get(a) - heroOrder.get(b)).slice(0, 36);
-  const key = pick.join('|');
+  const key = cFilter.type + '|' + pick.join('|');
   if (key === heroKey) return;
   heroKey = key;
   const wall = list => list.map(u => `<img src="${esc(u)}" alt="" onerror="this.remove()">`).join('');
-  const screen = new Set(cinemaItems.map(i => i.poster || i.cover));
+  const screen = new Set(cinemaItems.filter(i => i.type === cFilter.type).map(i => i.poster || i.cover));
   $('cine-hero-wall').innerHTML = wall([...new Set(srcs)].filter(u => screen.has(u)).sort((a, b) => heroOrder.get(a) - heroOrder.get(b)).slice(0, 30));
   const books = new Set(libriItems.filter(i => i.status !== 'desiderato').map(i => i.poster || i.cover));
   $('lib-hero-wall').innerHTML = wall([...new Set(srcs)].filter(u => books.has(u)).sort((a, b) => heroOrder.get(a) - heroOrder.get(b)).slice(0, 30));
@@ -2313,7 +2311,7 @@ async function renderDashSerie() {
   if (seq === _serieSeq) box.innerHTML = righe.join('');
 }
 
-// ── Cinema › Serie: puntate nuove e in arrivo delle serie che seguo (tutte tranne le abbandonate) ──
+// ── Sezione Serie: puntate nuove e in arrivo delle serie che seguo (tutte tranne le abbandonate) ──
 const GIORNI_NUOVE = 120;         // oltre, una puntata uscita non è più una novità
 let _puntateSeq = 0;
 async function renderPuntate() {
@@ -2593,7 +2591,7 @@ function renderCinemaGrid() {
     : `<div class="empty-state">
         <div class="empty-icon">🎬</div>
         <div class="empty-title">Nessun titolo</div>
-        <div class="empty-sub">Premi Aggiungi per cercare film e serie.</div>
+        <div class="empty-sub">Cambia filtro, oppure aggiungine uno dal pulsante in alto.</div>
        </div>`;
 }
 
@@ -3509,7 +3507,7 @@ function openSearchModal(type) {
   setTimeout(() => inp.focus(), 80);
 }
 
-document.getElementById('btn-add-cinema').addEventListener('click', () => openSearchModal('film'));
+document.getElementById('btn-add-cinema').addEventListener('click', () => openSearchModal(cFilter.type));
 document.getElementById('btn-add-libreria').addEventListener('click', () => openSearchModal('libro'));
 
 document.querySelectorAll('.stype-tab').forEach(t => t.addEventListener('click', () => {
@@ -3558,7 +3556,7 @@ document.getElementById('man-submit').addEventListener('click', async () => {
     ['man-title','man-author','man-year','man-cover','man-notes'].forEach(id => { $(id).value=''; });
     closeModal('modal-search');
     toast(`✓ "${title}" aggiunto!`);
-    switchTab(type === 'libro' ? 'libreria' : 'cinema');
+    switchTab(type === 'libro' ? 'libreria' : type);
   } catch(e) { toast('Errore: '+e.message); }
   btn.disabled = false; btn.textContent = 'Aggiungi';
 });
@@ -3733,7 +3731,7 @@ $('search-results').addEventListener('click', async e => {
     else await addCinema(item);
     closeModal('modal-search');
     toast(`✓ "${item.title}" aggiunto!`);
-    switchTab(item.type === 'libro' ? 'libreria' : 'cinema');
+    switchTab(item.type === 'libro' ? 'libreria' : item.type);
   } catch(err) { toast('Errore: '+err.message); row.style.opacity=''; row.style.pointerEvents=''; }
 });
 
@@ -4099,19 +4097,33 @@ async function searchBooks(q) {
 document.querySelectorAll('.nav-tab').forEach(t => {
   t.addEventListener('click', () => switchTab(t.dataset.tab));
 });
+// Film e Serie sono due sezioni che usano lo stesso pannello (tab-cinema)
 function switchTab(name) {
+  const cine = name === 'film' || name === 'serie', sec = cine ? 'cinema' : name;
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-'+name));
-  $('app-header').dataset.sec = name;
-  document.querySelector('meta[name="theme-color"]').content = { cinema:'#4A2604', libreria:'#0F3D22' }[name] || '#ECEBF3';
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-'+sec));
+  $('app-header').dataset.sec = sec;
+  document.querySelector('meta[name="theme-color"]').content = { cinema:'#4A2604', libreria:'#0F3D22' }[sec] || '#ECEBF3';
+  if (cine) apriSezione(name);
+}
+function apriSezione(type) {
+  if (cFilter.type !== type) {
+    Object.assign(cFilter, { type, status: 'all', q: '', tag: '' });
+    $('cinema-search').value = '';
+    $('cinema-status-chips').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.status === 'all'));
+    if (cineView !== 'mine') document.querySelector('#cine-views [data-view="mine"]').click();
+    window.scrollTo(0, 0);
+  }
+  const serie = type === 'serie';
+  $('ch-tit').textContent = serie ? 'Serie' : 'Film';
+  $('btn-add-cinema').textContent = serie ? '+ Serie' : '+ Film';
+  $('cine-views').style.display = serie ? 'none' : '';   // sala, in arrivo e piattaforme riguardano solo i film
+  renderHeroWall();
+  renderCinemaCounts();
+  renderCinemaGrid();
 }
 
 // ═══════════════ FILTERS ═══════════════════════════════════════
-$('cinema-type-chips').addEventListener('click', e => {
-  const b = e.target.closest('.chip'); if (!b) return;
-  $('cinema-type-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
-  b.classList.add('on'); cFilter.type = b.dataset.type; renderCinemaCounts(); renderCinemaGrid();
-});
 $('cinema-status-chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   $('cinema-status-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
