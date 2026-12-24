@@ -1256,6 +1256,8 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
 .mz-s p{font-size:14px;line-height:1.35;margin-top:3px;color:#D5CEEB}
 .mz-s p strong{color:#fff;font-weight:600}
 .mz-s .mz-bar{height:4px}
+.mz-s .mz-uscite{color:#F7C866;margin-top:5px}
+.mz-s .mz-uscite strong{color:#F7C866}
 .mz-ok{background:#fff;color:#120F22;font-size:14px;font-weight:600;border-radius:10px;padding:12px 14px;white-space:nowrap}
 .mz-ok:hover{background:#F7B733}
 .mz-ok:disabled{opacity:.5}
@@ -2240,7 +2242,11 @@ async function renderDashSerie() {
     const u = ultimaVista(i);
     const d = i.tmdbId ? await serieInfo(String(i.tmdbId), `/tv/${i.tmdbId}?language=it-IT`) : null;
     if (!d) return serieRow(i, `<p>${fermo(i)}</p>`);
-    if (!u.n) return serieRow(i, '<p>Nessuna puntata segnata</p>', 'segna');
+    // serie ancora in corso: a che puntata è arrivata
+    const l = d.last_episode_to_air, nx = d.next_episode_to_air, breve = x => new Date(x + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', ...(x.slice(0, 4) === String(CY) ? {} : { year: 'numeric' }) });
+    const uscite = l && !['Ended', 'Canceled'].includes(d.status)
+      ? `<p class="mz-uscite">In corso: uscita fino a <strong>stagione ${l.season_number}, puntata ${l.episode_number}</strong>${l.air_date ? ' (' + breve(l.air_date) + ')' : ''}${nx?.air_date ? `, la prossima il ${breve(nx.air_date)}` : ''}</p>` : '';
+    if (!u.n) return serieRow(i, '<p>Nessuna puntata segnata</p>' + uscite, 'segna');
     const stag = (d.seasons || []).filter(x => x.season_number > 0);
     const tot = stag.reduce((a, x) => a + (x.episode_count || 0), 0);
     let s = u.s || (stag[0] || {}).season_number || 1, e = u.e + 1;
@@ -2257,7 +2263,7 @@ async function renderDashSerie() {
       if (!futura) prossima = { s, e };
     }
     if (tot) riga += `<span class="mz-bar" role="img" aria-label="${u.n} puntate viste su ${tot}" title="${u.n} puntate viste su ${tot}"><i style="width:${Math.min(100, u.n / tot * 100)}%"></i></span>`;
-    return serieRow(i, `<p>${fermo(i)}</p>` + riga, prossima);
+    return serieRow(i, `<p>${fermo(i)}</p>` + riga + uscite, prossima);
   }));
   if (seq === _serieSeq) box.innerHTML = righe.join('');
 }
