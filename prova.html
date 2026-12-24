@@ -2174,12 +2174,13 @@ function desideriVeri() {
   const parole = b => grNorm((b.authors || []).join(' ')).split(' ').filter(x => x.length > 2);
   const miei = new Map();
   libriItems.forEach(b => { if (b.status !== 'desiderato') grKeys(b.title).forEach(k => miei.set(k, [...(miei.get(k) || []), ...parole(b)])); });
-  return libriItems.filter(b => b.status === 'desiderato' && !grKeys(b.title).some(k => miei.has(k) && parole(b).some(x => miei.get(k).includes(x))));
+  const veri = libriItems.filter(b => b.status === 'desiderato' && !grKeys(b.title).some(k => miei.has(k) && parole(b).some(x => miei.get(k).includes(x))));
+  // prima quelli consigliati da qualcuno, che hanno un motivo per essere lì
+  const cons = veri.filter(b => (b.consigliatoDa || []).length);
+  return cons.length ? cons : veri;
 }
 function pescaDesiderio() {
-  const lista = desideriVeri().filter(i => i.id !== _desId);
-  // prima quelli consigliati da qualcuno, che hanno un motivo per essere lì
-  const cons = lista.filter(i => (i.consigliatoDa || []).length), pool = cons.length ? cons : lista;
+  const pool = desideriVeri().filter(i => i.id !== _desId);
   _desId = pool.length ? pool[Math.floor(Math.random() * pool.length)].id : null;
 }
 function renderDesiderio() {
