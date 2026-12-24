@@ -2169,14 +2169,21 @@ function dashCover(b) {
 
 // ── Dai desideri: un libro della lista, pescato a caso ──
 let _desId = null;
+// salta i desideri che ho già in Libreria (stesso titolo e stesso autore)
+function desideriVeri() {
+  const parole = b => grNorm((b.authors || []).join(' ')).split(' ').filter(x => x.length > 2);
+  const miei = new Map();
+  libriItems.forEach(b => { if (b.status !== 'desiderato') grKeys(b.title).forEach(k => miei.set(k, [...(miei.get(k) || []), ...parole(b)])); });
+  return libriItems.filter(b => b.status === 'desiderato' && !grKeys(b.title).some(k => miei.has(k) && parole(b).some(x => miei.get(k).includes(x))));
+}
 function pescaDesiderio() {
-  const lista = libriItems.filter(i => i.status === 'desiderato' && i.id !== _desId);
+  const lista = desideriVeri().filter(i => i.id !== _desId);
   // prima quelli consigliati da qualcuno, che hanno un motivo per essere lì
   const cons = lista.filter(i => (i.consigliatoDa || []).length), pool = cons.length ? cons : lista;
   _desId = pool.length ? pool[Math.floor(Math.random() * pool.length)].id : null;
 }
 function renderDesiderio() {
-  const n = libriItems.filter(i => i.status === 'desiderato').length;
+  const n = desideriVeri().length;
   if (!libriItems.some(i => i.id === _desId && i.status === 'desiderato')) pescaDesiderio();
   const b = libriItems.find(i => i.id === _desId);
   $('mz-des').style.display = b ? '' : 'none';
