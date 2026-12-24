@@ -2108,7 +2108,7 @@ function renderDash() {
   const visti     = cinemaItems.filter(i => i.status === 'visto' && inItemYear(i, CY));
   const inlettura = libriItems.filter(i => i.status === 'in_lettura');
   const daleggere = libriItems.filter(i => i.status === 'da_leggere');
-  const letti     = libriItems.filter(i => i.status === 'letto' && inItemYear(i, CY));
+  const letti     = libriItems.filter(i => i.status === 'letto' && i.completedAt && inYear(i.completedAt, CY));
 
   renderDashList('invisione', invisione, 'cinema');
   renderDashList('davedere',  davedere,  'cinema');
@@ -2190,8 +2190,8 @@ function renderAnnual() {
     }
   });
   libriItems.forEach(i => {
-    if (i.status === 'letto' && itemTs(i)) {
-      const y = itemYear(i);
+    if (i.status === 'letto' && i.completedAt) {
+      const y = tsYear(i.completedAt);
       years[y] = years[y] || {f:0,s:0,l:0};
       years[y].l++;
     }
@@ -2605,13 +2605,13 @@ function openDetail(item, ctx) {
         ${isBook ? `<div class="form-field" id="d-started-wrap" style="display:${(detailItem.status==='in_lettura'||detailItem.status==='letto')?'block':'none'}">
           <div class="field-label">Data inizio lettura</div>
           <input type="date" class="field-select" id="d-started-date"
-            value="${toDateInputValue(detailItem.startedAt) || todayInputValue()}">
+            value="${toDateInputValue(detailItem.startedAt)}">
         </div>` : ''}
 
         <div class="form-field" id="d-completed-wrap" style="display:${(detailItem.status==='letto'||detailItem.status==='visto')?'block':'none'}">
           <div class="field-label">${isBook ? 'Data fine lettura' : 'Data visione'}</div>
           <input type="date" class="field-select" id="d-completed-date"
-            value="${toDateInputValue(detailItem.completedAt) || todayInputValue()}">
+            value="${toDateInputValue(detailItem.completedAt) || (isBook ? '' : todayInputValue())}">
         </div>
 
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
@@ -2771,10 +2771,10 @@ function openDetail(item, ctx) {
       tags:   curTags,
       ...(isBook ? { shelves: curShelves, consigliatoDa: ((document.getElementById('d-rec')||{}).value || '').split(',').map(x => x.trim()).filter(Boolean), supporto: (document.getElementById('d-supporto')||{}).value || '', dataAcquisto: (document.getElementById('d-acq-date')||{}).value || null, regalo: (document.getElementById('d-acq-type')||{}).value === 'regalo', regalatoDa: (document.getElementById('d-acq-type')||{}).value === 'regalo' ? ((document.getElementById('d-gift-from')||{}).value || '').trim() : '', prezzo: (() => { if ((document.getElementById('d-acq-type')||{}).value === 'regalo') return null; const v = parseFloat(((document.getElementById('d-acq-price')||{}).value || '').replace(',', '.')); return isNaN(v) ? null : v; })(), negozio: (document.getElementById('d-acq-type')||{}).value === 'regalo' ? '' : ((document.getElementById('d-acq-shop')||{}).value || '').trim(), paginaLetta: parseInt((document.getElementById('d-page')||{}).value, 10) || null } : {}),
       completedAt: isDone
-        ? (document.getElementById('d-completed-date').value || todayInputValue())
+        ? (document.getElementById('d-completed-date').value || (isBook ? null : todayInputValue()))
         : (detailItem.completedAt || null),
       startedAt: (startedInp && isStarted)
-        ? (startedInp.value || todayInputValue())
+        ? (startedInp.value || null)
         : (detailItem.startedAt || null),
     };
     try {
