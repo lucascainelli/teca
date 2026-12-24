@@ -1199,6 +1199,24 @@ body{background:
   .app-header .user-avatar{width:34px;height:34px}
 }
 @media(prefers-reduced-motion:reduce){.app-header,.app-header .sync-dot{transition:none}}
+/* ===== CINEMA: PUNTATE DELLE SERIE CHE SEGUO ===== */
+.pn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#120F22;color:#fff;border-radius:18px;margin-bottom:22px;overflow:hidden}
+.pn-c{padding:22px 24px 20px;min-width:0}
+.pn-c+.pn-c{border-left:1px solid rgba(255,255,255,.17)}
+.pn h2{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:600;line-height:1;margin-bottom:12px}
+.pn-r{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;padding:10px 0;border-top:1px solid rgba(255,255,255,.17);color:inherit;text-align:left;line-height:1.35}
+.pn-r img,.pn-r i{width:46px;height:68px;object-fit:cover;border-radius:6px;background:#3A2A66}
+.pn-r b{display:block;font-size:16px;font-weight:600;line-height:1.2}
+.pn-r span span{display:block;font-size:14px;color:#D5CEEB;margin-top:3px}
+.pn-r time{font-size:14px;font-weight:600;color:#120F22;background:#F7B733;border-radius:8px;padding:8px 10px;line-height:1.15;text-align:center;white-space:nowrap}
+.pn-r:hover b{text-decoration:underline;text-underline-offset:3px}
+.pn-r:focus-visible{outline:3px solid #F7B733;outline-offset:2px;border-radius:6px}
+.pn-0{font-size:15px;color:#D5CEEB;line-height:1.4}
+@media(max-width:760px){
+  .pn{grid-template-columns:minmax(0,1fr)}
+  .pn-c{padding:18px 16px 14px}
+  .pn-c+.pn-c{border-left:none;border-top:1px solid rgba(255,255,255,.17)}
+}
 /* ===== DASHBOARD A MOSAICO ===== */
 body:has(#tab-dashboard.active){background:#ECEBF3}
 .app-header[data-sec="dashboard"]{--bar:#ECEBF3;color:#17153A;box-shadow:none}
@@ -1491,6 +1509,10 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
         </select>
         <input type="search" class="search-box" id="cinema-search" placeholder="Filtra...">
       </div>
+      <section class="pn" id="cine-puntate" aria-label="Puntate delle serie che seguo" style="display:none">
+        <div class="pn-c"><h2>Uscite, da vedere</h2><div id="pn-nuove"></div></div>
+        <div class="pn-c"><h2>In arrivo</h2><div id="pn-arrivo"></div></div>
+      </section>
       <div class="tag-filter-wrap" id="cinema-tag-filters"></div>
       <div style="display:none">
       </div>
@@ -2267,6 +2289,52 @@ async function renderDashSerie() {
   if (seq === _serieSeq) box.innerHTML = righe.join('');
 }
 
+// ── Cinema › Serie: puntate nuove e in arrivo delle serie che seguo (tutte tranne le abbandonate) ──
+const GIORNI_NUOVE = 120;         // oltre, una puntata uscita non è più una novità
+let _puntateSeq = 0;
+async function renderPuntate() {
+  const seq = ++_puntateSeq, box = $('cine-puntate');
+  box.style.display = cFilter.type === 'serie' ? '' : 'none';
+  if (cFilter.type !== 'serie') return;
+  if (!box.dataset.ok) $('pn-nuove').innerHTML = $('pn-arrivo').innerHTML = '<p class="pn-0">Controllo le puntate…</p>';
+  const seguite = cinemaItems.filter(i => i.type === 'serie' && i.tmdbId && i.status !== 'abbandonato');
+  const oggi = isoDay(0), nuove = [], arrivo = [];
+  let falliti = 0;
+  await Promise.all(seguite.map(async i => {
+    const d = await serieInfo(String(i.tmdbId), `/tv/${i.tmdbId}?language=it-IT`);
+    if (!d) { falliti++; return; }
+    const nx = d.next_episode_to_air, l = d.last_episode_to_air;
+    if (nx?.air_date && nx.air_date >= oggi) arrivo.push({ i, s: nx.season_number, e: nx.episode_number, nome: nx.name, data: nx.air_date });
+    else {
+      // stagione annunciata con una data ma senza ancora le puntate
+      const st = (d.seasons || []).find(x => x.season_number > 0 && x.air_date && x.air_date > oggi);
+      if (st) arrivo.push({ i, s: st.season_number, e: 0, data: st.air_date });
+    }
+    if (!l?.air_date || l.air_date > oggi) return;
+    // per una serie già vista contano solo le puntate uscite dopo che l'ho finita
+    let da = isoDay(-GIORNI_NUOVE);
+    if (i.status === 'visto' && i.completedAt && toDateInputValue(i.completedAt) > da) da = toDateInputValue(i.completedAt);
+    if (l.air_date <= da) return;
+    const st = await serieInfo(i.tmdbId + '-' + l.season_number, `/tv/${i.tmdbId}/season/${l.season_number}?language=it-IT`);
+    const viste = (i.watched || {})[l.season_number] || [];
+    const eps = (st?.episodes || [l]).filter(e => e.air_date && e.air_date > da && e.air_date <= oggi && !viste[e.episode_number - 1]);
+    if (eps.length) { const u = eps[eps.length - 1]; nuove.push({ i, s: l.season_number, e: u.episode_number, da: eps[0].episode_number, n: eps.length, nome: u.name, data: u.air_date }); }
+  }));
+  if (seq !== _puntateSeq) return;
+  const gg = x => { const n = Math.round((new Date(x + 'T12:00') - new Date(oggi + 'T12:00')) / 864e5); return n === 0 ? 'Oggi' : n === 1 ? 'Domani' : n === -1 ? 'Ieri' : new Date(x + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', ...(x.slice(0, 4) === String(CY) ? {} : { year: 'numeric' }) }); };
+  const nome = x => x.nome && !/^(episodio|episode) \d+$/i.test(x.nome) ? ' “' + esc(x.nome) + '”' : '';
+  const riga = (x, testo) => `<button type="button" class="pn-r" data-puntate="${x.i.id}">${x.i.poster ? `<img src="${esc(x.i.poster)}" alt="" loading="lazy">` : '<i></i>'}<span><b>${esc(x.i.title)}</b><span>${testo}</span></span><time datetime="${x.data}">${gg(x.data)}</time></button>`;
+  nuove.sort((a, b) => b.data.localeCompare(a.data)); arrivo.sort((a, b) => a.data.localeCompare(b.data));
+  $('pn-nuove').innerHTML = nuove.map(x => riga(x, `Stagione ${x.s}, ` + (x.n > 1 ? `puntate ${x.da}–${x.e}: ${x.n} nuove` : `puntata ${x.e}${nome(x)}`))).join('') || '<p class="pn-0">Nessuna puntata nuova negli ultimi mesi.</p>';
+  $('pn-arrivo').innerHTML = arrivo.map(x => riga(x, `Stagione ${x.s}` + (x.e ? `, puntata ${x.e}${nome(x)}` : ', prima puntata'))).join('') || '<p class="pn-0">Nessuna data annunciata per le serie che segui.</p>';
+  if (falliti === seguite.length && falliti) $('pn-nuove').innerHTML = $('pn-arrivo').innerHTML = '<p class="pn-0">Non riesco a contattare TMDB. Riprova più tardi.</p>';
+  box.dataset.ok = '1';
+}
+$('cine-puntate').addEventListener('click', e => {
+  const r = e.target.closest('[data-puntate]');
+  if (r) openEps(cinemaItems.find(i => i.id === r.dataset.puntate));
+});
+
 // ── I più venduti: classifica.json nel repo ──
 async function renderDashTop() {
   try {
@@ -2446,6 +2514,7 @@ function renderCinemaGrid() {
   if (cFilter.tag) items = items.filter(i => (i.tags||[]).includes(cFilter.tag));
   items = sortArr(items, cFilter.sort);
   renderTagFilters('cinema');
+  renderPuntate();
   $('cinema-grid').innerHTML = items.length
     ? items.map(i => cardHTML(i,'cinema')).join('')
     : `<div class="empty-state">
