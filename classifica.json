@@ -1,0 +1,17 @@
+{
+  "periodo": "Settimana 7–13 dicembre 2026",
+  "fonte": "MAM-e",
+  "url": "https://mam-e.it/classifica-dei-libri-piu-venduti-della-settimana-una-novita-in-top-10/",
+  "libri": [
+    { "t": "La mia storia", "a": "Valentino Rossi" },
+    { "t": "Vieni, torniamo a casa", "a": "Fabio Volo" },
+    { "t": "La casa dei respiri", "a": "Donato Carrisi" },
+    { "t": "Storia della prossima guerra mondiale", "a": "Travaglio, Barbero" },
+    { "t": "Quando l'Italia rinacque", "a": "Aldo Cazzullo" },
+    { "t": "La confessione di Elsa", "a": "Gianrico Carofiglio" },
+    { "t": "Il diario personale di papa Francesco", "a": "Víctor Manuel Fernández" },
+    { "t": "I Sanacore", "a": "Lorenzo Marone" },
+    { "t": "Miss Bee e l'inganno in prima classe", "a": "Alessia Gazzola" },
+    { "t": "Yesteryear", "a": "Caro Claire Burke" }
+  ]
+}
