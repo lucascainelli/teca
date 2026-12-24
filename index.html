@@ -1233,7 +1233,7 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
 .mz-prog small{font-size:13px;font-weight:400;white-space:nowrap}
 .mz-prog .mz-bar{margin-top:6px}
 .mz-fan{display:flex;justify-content:center;padding:14px 12px 10px 20px}
-.mz-fan .mz-bk{flex:0 1 206px;margin-left:-58px}
+.mz-fan .mz-bk{flex:0 1 224px;margin-left:-64px}
 .mz-fan .mz-bk:first-child{margin-left:0}
 .mz-fan .mz-cv{border-radius:7px;box-shadow:-6px 12px 28px rgba(6,4,50,.42)}
 .mz-fan .mz-bk:nth-child(1){transform:rotate(-5deg)}
@@ -1245,7 +1245,7 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
 .mz .mz-bk:hover .mz-cv{transform:translateY(-4px)}
 /* serie */
 .mz-serie{grid-column:span 5;background:#120F22;color:#fff;padding:0;display:flex;flex-direction:column}
-.mz-strip{position:relative;height:212px;display:flex;flex:none}
+.mz-strip{position:relative;height:164px;display:flex;flex:none}
 .mz-strip img{flex:1 1 0;min-width:0;height:100%;object-fit:cover;object-position:50% 22%}
 .mz-strip::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 30%,#120F22 98%)}
 .mz-strip h2{position:absolute;z-index:1;left:30px;bottom:12px}
@@ -1316,7 +1316,6 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
   .mz-fan .mz-bk{flex-basis:132px;margin-left:-26px}
   .mz-altri{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
   .mz-serie{padding:0}
-  .mz-strip{height:176px}
   .mz-strip h2{left:18px}
   .mz-sl{padding:4px 18px 0}
   .mz-film{margin:0 18px}
@@ -2245,7 +2244,7 @@ async function renderDashSerie() {
     // serie ancora in corso: a che puntata è arrivata
     const l = d.last_episode_to_air, nx = d.next_episode_to_air, breve = x => new Date(x + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', ...(x.slice(0, 4) === String(CY) ? {} : { year: 'numeric' }) });
     const uscite = l && !['Ended', 'Canceled'].includes(d.status)
-      ? `<p class="mz-uscite">In corso: uscita fino a <strong>stagione ${l.season_number}, puntata ${l.episode_number}</strong>${l.air_date ? ' (' + breve(l.air_date) + ')' : ''}${nx?.air_date ? `, la prossima il ${breve(nx.air_date)}` : ''}</p>` : '';
+      ? `<p class="mz-uscite">Uscita fino a <strong>stagione ${l.season_number}, puntata ${l.episode_number}</strong>${l.air_date ? ' (' + breve(l.air_date) + ')' : ''}${nx?.air_date ? `, la prossima il ${breve(nx.air_date)}` : ''}</p>` : '';
     if (!u.n) return serieRow(i, '<p>Nessuna puntata segnata</p>' + uscite, 'segna');
     const stag = (d.seasons || []).filter(x => x.season_number > 0);
     const tot = stag.reduce((a, x) => a + (x.episode_count || 0), 0);
