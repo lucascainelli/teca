@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#2D2BB5">
+<meta name="theme-color" content="#1B1962">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
@@ -1149,6 +1149,56 @@ body{background:
 .disc-links{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
 .disc-links a{text-decoration:none;color:var(--text)}
 #modal-disc .btn-save{background:var(--cinema)}
+/* ===== BARRA IN ALTO ===== */
+:root{--header-h:68px;--page-gut:max(20px,calc((100vw - 1300px)/2))}
+.app-header{
+  --bar:#1B1962;
+  padding:0 max(20px,calc((100% - 1300px)/2));
+  background:var(--bar);border-bottom:none;color:#fff;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  box-shadow:0 6px 20px rgba(17,17,16,.16);
+  transition:background .25s ease;
+}
+.app-header[data-sec="cinema"]{--bar:#4A2604}
+.app-header[data-sec="libreria"]{--bar:#0F3D22}
+.app-header .app-logo{font-size:38px;letter-spacing:-1.5px;line-height:1;color:#fff;margin-right:36px;padding-bottom:5px}
+.app-header .app-logo em{color:var(--gold)}
+.app-header .nav-tab{
+  position:relative;gap:9px;padding:0 18px;border:none;
+  font-size:15px;font-weight:500;color:rgba(255,255,255,.74);
+}
+.app-header .nav-tab:hover{color:#fff}
+.app-header .nav-tab.active{color:#fff;font-weight:600}
+.app-header .nav-tab.active::after{
+  content:'';position:absolute;left:18px;right:18px;bottom:0;height:4px;
+  border-radius:4px 4px 0 0;background:var(--gold);
+}
+.app-header .nav-tab:focus-visible{outline:2px solid var(--gold);outline-offset:-6px;border-radius:12px}
+.nav-ico{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.app-header .nav-tab.active .nav-ico{color:var(--gold)}
+.app-header .nav-count,.app-header .nav-tab.active .nav-count{
+  background:none;padding:0;color:rgba(255,255,255,.74);
+  font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;
+}
+.app-header .header-right{position:relative;height:40px;align-self:center}
+.app-header .sync-indicator{font-size:13px;color:rgba(255,255,255,.85)}
+.app-header .sync-dot{position:absolute;right:-2px;bottom:0;width:13px;height:13px;border:2.5px solid var(--bar);background:#4ADE80;z-index:1;transition:border-color .25s ease}
+.app-header .sync-dot.syncing{background:var(--gold)}
+.app-header .sync-dot:not(.syncing) + #sync-label{display:none}
+.app-header .user-avatar{width:40px;height:40px;border-color:rgba(255,255,255,.35)}
+.app-header .user-avatar:hover{border-color:#fff}
+.user-menu{right:var(--page-gut)}
+@media(max-width:640px){
+  :root{--header-h:58px;--page-gut:12px}
+  .app-header{padding:0 12px}
+  .app-header .app-logo{font-size:29px;margin-right:6px;padding-bottom:4px}
+  .app-header .nav-tab{padding:0 8px;font-size:14px}
+  .app-header .nav-tab.active::after{left:8px;right:8px}
+  .app-header .nav-ico,.app-header .nav-count{display:none}
+  .app-header .header-right{height:34px;align-self:center}
+  .app-header .user-avatar{width:34px;height:34px}
+}
+@media(prefers-reduced-motion:reduce){.app-header,.app-header .sync-dot{transition:none}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 </head>
@@ -1177,19 +1227,19 @@ body{background:
 <!-- APP -->
 <div id="app-root" style="display:none">
 
-  <header class="app-header">
+  <header class="app-header" id="app-header" data-sec="dashboard">
     <div class="app-logo">Teca<em>.</em></div>
     <nav class="app-nav">
-      <button class="nav-tab active" data-tab="dashboard">🏠 Dashboard</button>
+      <button class="nav-tab active" data-tab="dashboard"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z"/></svg>Dashboard</button>
       <button class="nav-tab" data-tab="cinema">
-        🎬 Cinema <span class="nav-count" id="nc-cinema">0</span>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3 12h18"/></svg>Cinema <span class="nav-count" id="nc-cinema">0</span>
       </button>
       <button class="nav-tab" data-tab="libreria">
-        📚 Libreria <span class="nav-count" id="nc-libreria">0</span>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM8 4h4v16H8zM13.2 5.2l3.9-1 3.9 14.8-3.9 1z"/></svg>Libreria <span class="nav-count" id="nc-libreria">0</span>
       </button>
     </nav>
     <div class="header-right">
-      <div class="sync-indicator">
+      <div class="sync-indicator" id="sync-indicator" title="Sincronizzato">
         <div class="sync-dot" id="sync-dot"></div>
         <span id="sync-label">Sincronizzato</span>
       </div>
@@ -3788,6 +3838,8 @@ document.querySelectorAll('.nav-tab').forEach(t => {
 function switchTab(name) {
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-'+name));
+  $('app-header').dataset.sec = name;
+  document.querySelector('meta[name="theme-color"]').content = { cinema:'#4A2604', libreria:'#0F3D22' }[name] || '#1B1962';
 }
 
 // ═══════════════ FILTERS ═══════════════════════════════════════
@@ -4013,6 +4065,7 @@ function sortArr(arr, by) {
 function setSyncing(v) {
   $('sync-dot').classList.toggle('syncing', v);
   $('sync-label').textContent = v ? 'Salvataggio…' : 'Sincronizzato';
+  $('sync-indicator').title = $('sync-label').textContent;
 }
 function toast(msg) {
   const t = document.getElementById('toast');
