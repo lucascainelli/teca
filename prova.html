@@ -1207,7 +1207,7 @@ body{background:
 .mz-hd span{font-size:14px;opacity:.85}
 .mz-hd button,.mz-hd a{margin-left:auto;color:inherit;font-size:14px;font-weight:600;padding:8px 0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;white-space:nowrap}
 .mz-books{grid-column:span 12;background:#2D2BB5;color:#fff}
-.mz-covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:18px 14px}
+.mz-covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:20px 16px}
 .mz-bk{position:relative;display:block;width:100%;text-align:left;color:inherit}
 .mz-cv{display:block;position:relative;width:100%;aspect-ratio:2/3;border-radius:3px 5px 5px 3px;overflow:hidden;background:#46449F;box-shadow:0 6px 14px rgba(8,6,60,.38);transition:transform var(--transition)}
 .mz-cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -1239,11 +1239,11 @@ button:hover>.mz-cv{transform:translateY(-4px)}
 .mz-top li{border-top:1px solid rgba(43,27,2,.24)}
 .mz-top li a{display:flex;gap:12px;align-items:center;min-height:62px;padding:8px 0;color:inherit;text-decoration:none;font-size:15px;font-weight:600;line-height:1.2}
 .mz-top li a:hover span{text-decoration:underline;text-underline-offset:3px}
-.mz-top li b{font:600 38px/1 'Cormorant Garamond',serif;width:36px;flex:none}
+.mz-top li b{font-size:26px;font-weight:600;letter-spacing:-.04em;width:34px;flex:none}
 .mz-top small{display:block;font-size:13px;font-weight:400;margin-top:3px}
 .mz-letti{grid-column:span 5;background:#fff;box-shadow:var(--shadow-sm)}
 .mz-n{display:flex;align-items:center;gap:16px;margin-bottom:20px}
-.mz-n b{font:600 84px/.8 'Cormorant Garamond',serif;letter-spacing:-.03em}
+.mz-n b{font-size:68px;font-weight:600;line-height:.85;letter-spacing:-.06em}
 .mz-n h2{font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:600;line-height:1}
 .mz-n p{font-size:14px;color:var(--text2);margin-top:6px}
 .mz-letti .mz-covers{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
@@ -2131,7 +2131,7 @@ function serieRow(item, stato, prossima) {
   return `<div class="mz-s" data-serie="${item.id}" tabindex="0" role="button" aria-label="Puntate di ${esc(item.title)}">
     ${item.poster ? `<img src="${esc(item.poster)}" alt="">` : '<div class="mz-noimg"></div>'}
     <div><h3>${esc(item.title)}</h3>${stato}</div>
-    ${prossima ? `<button type="button" class="mz-ok" data-vista="${item.id}" data-s="${prossima.s}" data-e="${prossima.e}" aria-label="Segna come vista la puntata ${prossima.e} della stagione ${prossima.s} di ${esc(item.title)}">✓ Vista</button>` : '<span></span>'}
+    ${prossima === 'segna' ? '<button type="button" class="mz-ok">Segna dove sei</button>' : prossima ? `<button type="button" class="mz-ok" data-vista="${item.id}" data-s="${prossima.s}" data-e="${prossima.e}" aria-label="Segna come vista la puntata ${prossima.e} della stagione ${prossima.s} di ${esc(item.title)}">✓ Vista</button>` : '<span></span>'}
   </div>`;
 }
 let _serieSeq = 0;
@@ -2149,6 +2149,7 @@ async function renderDashSerie() {
     const u = ultimaVista(i);
     const d = i.tmdbId ? await serieInfo(String(i.tmdbId), `/tv/${i.tmdbId}?language=it-IT`) : null;
     if (!d) return serieRow(i, `<p>${fermo(i)}</p>`);
+    if (!u.n) return serieRow(i, '<p>Nessuna puntata segnata</p>', 'segna');
     const stag = (d.seasons || []).filter(x => x.season_number > 0);
     const tot = stag.reduce((a, x) => a + (x.episode_count || 0), 0);
     let s = u.s || (stag[0] || {}).season_number || 1, e = u.e + 1;
@@ -2161,11 +2162,11 @@ async function renderDashSerie() {
       const ep = (st?.episodes || []).find(x => x.episode_number === e);
       const futura = ep?.air_date && ep.air_date > isoDay(0);
       const nome = ep?.name && !/^(episodio|episode) \d+$/i.test(ep.name) ? ' “' + esc(ep.name) + '”' : '';
-      riga = `<p>${futura ? 'Esce il ' + new Date(ep.air_date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) + ': ' : (u.n ? 'Prossima: ' : 'Da iniziare: ')}<strong>stagione ${s}, puntata ${e}</strong>${nome}</p>`;
+      riga = `<p>${futura ? 'Esce il ' + new Date(ep.air_date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) + ': ' : 'Prossima: '}<strong>stagione ${s}, puntata ${e}</strong>${nome}</p>`;
       if (!futura) prossima = { s, e };
     }
     if (tot) riga += `<span class="mz-bar" title="${u.n} puntate viste su ${tot}"><i style="width:${Math.min(100, u.n / tot * 100)}%"></i></span><p>${u.n} viste su ${tot}</p>`;
-    return serieRow(i, `<p>${u.n ? fermo(i) : ''}</p>`.replace('<p></p>', '') + riga, prossima);
+    return serieRow(i, `<p>${fermo(i)}</p>` + riga, prossima);
   }));
   if (seq === _serieSeq) box.innerHTML = righe.join('');
 }
