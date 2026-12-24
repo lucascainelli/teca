@@ -1217,6 +1217,23 @@ body{background:
   .pn-c{padding:18px 16px 14px}
   .pn-c+.pn-c{border-left:none;border-top:1px solid rgba(255,255,255,.17)}
 }
+/* stessa scheda in Libreria: libri dei miei autori */
+.pn.pn-lib{background:#0F3D22}
+.pn-lib .pn-r{align-items:start}
+.pn-lib .pn-r>a{display:block;border-radius:4px}
+.pn-lib .pn-r img,.pn-lib .pn-r i{border-radius:3px 5px 5px 3px;background:#1A6E3C}
+.pn-lib .pn-r:hover b{text-decoration:none}
+.pn-lib .pn-r a{color:inherit;text-decoration:none}
+.pn-lib .pn-r a:hover b{text-decoration:underline;text-underline-offset:3px}
+.pn-lib .pn-r p{font-size:14px;color:#CFE6D7;margin-top:3px}
+.pn-lib .pn-r button{color:#F7C866;font-size:14px;font-weight:600;padding:8px 0 2px;line-height:1.2}
+.pn-lib .pn-r button:hover{text-decoration:underline;text-underline-offset:3px}
+.pn-lib .pn-r em{display:block;font-style:normal;font-size:14px;color:#CFE6D7;padding-top:8px}
+.pn-0{color:#D5CEEB}
+.pn-lib .pn-0{color:#CFE6D7}
+.pn-lib .pn-tutti{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.17);color:#fff;font-size:15px;font-weight:600;padding:16px;line-height:1.3}
+.pn-lib .pn-tutti:hover{background:#14562F}
+.pn-lib a:focus-visible,.pn-lib button:focus-visible{outline:3px solid #F7B733;outline-offset:2px}
 /* ===== DASHBOARD A MOSAICO ===== */
 body:has(#tab-dashboard.active){background:#ECEBF3}
 .app-header[data-sec="dashboard"]{--bar:#ECEBF3;color:#17153A;box-shadow:none}
@@ -1567,6 +1584,11 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
             <button class="btn-add-item" id="btn-add-libreria">+ Libro</button>
           </div>
           <div class="fav-authors" id="fav-authors"></div>
+          <section class="pn pn-lib" id="lib-uscite" aria-label="Libri dei miei autori" style="display:none">
+            <div class="pn-c"><h2>Usciti da poco</h2><div id="us-nuovi"></div></div>
+            <div class="pn-c"><h2>In arrivo</h2><div id="us-arrivo"></div></div>
+            <button type="button" class="pn-tutti" id="us-tutti"></button>
+          </section>
           <div class="filter-bar">
             <div class="filter-chips" id="libreria-status-chips">
               <button class="chip on" data-status="all">Tutti</button>
@@ -1803,7 +1825,7 @@ function subscribe() {
 
   unsubL = onSnapshot(query(collection(db,'users',uid,'libri'), orderBy('addedAt','desc')), snap => {
     libriItems = snap.docs.map(d => ({ id:d.id, ...d.data() }));
-    renderLibriGrid(); updateStats(); renderDash(); renderShelfSidebar();
+    renderLibriGrid(); updateStats(); renderDash(); renderShelfSidebar(); renderUscite();
   });
 
   if (unsubGoals) unsubGoals();
@@ -2335,6 +2357,53 @@ $('cine-puntate').addEventListener('click', e => {
   if (r) openEps(cinemaItems.find(i => i.id === r.dataset.puntate));
 });
 
+// ── Libreria: libri nuovi e in arrivo dei miei autori (uscite.json nel repo) ──
+let _uscite = null, _usciteTutte = false;
+async function loadUscite() {
+  try {
+    const r = await fetch('uscite.json', { cache: 'no-cache' });
+    if (!r.ok) throw 0;
+    _uscite = (await r.json()).libri || [];
+  } catch (e) { _uscite = []; }
+  renderUscite();
+}
+function mioLibro(u) {
+  const chiavi = grKeys(u.t), cognomi = u.a.split(',').map(a => grLastName(a));
+  const m = libriItems.filter(b => (b.isbn13 && b.isbn13 === u.isbn) || (grKeys(b.title).some(k => chiavi.includes(k)) && cognomi.some(c => c && grNorm((b.authors || []).join(' ')).includes(c))));
+  return m.find(b => b.status !== 'desiderato') || m[0];
+}
+function renderUscite() {
+  if (!_uscite) return;
+  const oggi = isoDay(0), da = isoDay(-75);
+  const vivi = _uscite.filter(u => u.d >= da), novita = vivi.filter(u => !u.ristampa), lista = _usciteTutte ? vivi : novita;
+  $('lib-uscite').style.display = vivi.length ? '' : 'none';
+  if (!vivi.length) return;
+  const nuovi = lista.filter(u => u.d <= oggi).sort((a, b) => b.d.localeCompare(a.d)), arrivo = lista.filter(u => u.d > oggi).sort((a, b) => a.d.localeCompare(b.d));
+  const gg = x => new Date(x + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', ...(x.slice(0, 4) === String(CY) ? {} : { year: 'numeric' }) });
+  const riga = u => {
+    const mio = mioLibro(u), link = c => `<a href="${esc(u.url)}" target="_blank" rel="noopener"${c}>`;
+    return `<div class="pn-r">${link(' tabindex="-1" aria-hidden="true"')}<img src="${esc(u.img)}" alt="" loading="lazy" onerror="this.outerHTML='<i></i>'"></a>
+      <div>${link('')}<b>${esc(u.t)}</b></a><p>${esc(u.a)}${u.ed ? ' · ' + esc(u.ed) : ''}${u.ristampa ? ' · ristampa' : ''}</p>
+      ${mio ? `<em>${mio.status === 'desiderato' ? 'Nei desideri' : 'Ce l’hai già'}</em>` : `<button type="button" data-desidera="${esc(u.isbn)}">+ Desideri</button>`}</div>
+      <time datetime="${u.d}">${gg(u.d)}</time></div>`;
+  };
+  const max = _usciteTutte ? 999 : 4;
+  $('us-nuovi').innerHTML = nuovi.slice(0, max).map(riga).join('') || '<p class="pn-0">Niente di nuovo negli ultimi due mesi.</p>';
+  $('us-arrivo').innerHTML = arrivo.slice(0, max).map(riga).join('') || '<p class="pn-0">Nessun libro annunciato.</p>';
+  $('us-tutti').textContent = _usciteTutte ? 'Mostra meno' : `Mostra tutti: ${novita.length} novità e ${vivi.length - novita.length} ristampe`;
+}
+$('lib-uscite').addEventListener('click', async e => {
+  if (e.target.closest('#us-tutti')) { _usciteTutte = !_usciteTutte; renderUscite(); if (!_usciteTutte) $('lib-uscite').scrollIntoView({ block: 'center' }); return; }
+  const b = e.target.closest('[data-desidera]'), u = b && _uscite.find(x => x.isbn === b.dataset.desidera);
+  if (!u) return;
+  b.disabled = true;
+  try {
+    await addLibro({ type: 'libro', title: u.t, authors: u.a.split(',').map(x => x.trim()), year: u.d.slice(0, 4), cover: u.img, overview: '', publisher: u.ed || '', pageCount: 0, googleId: null, isbn13: u.isbn,
+      status: 'desiderato', rating: 0, notes: '', isFav: false, consigliatoDa: [], tags: [], shelves: [] });
+    toast(`✓ "${u.t}" nei desideri`);
+  } catch (err) { toast('Errore: ' + err.message); b.disabled = false; }
+});
+
 // ── I più venduti: classifica.json nel repo ──
 async function renderDashTop() {
   try {
@@ -2346,7 +2415,7 @@ async function renderDashTop() {
   } catch (e) { $('mz-top-box').style.display = 'none'; }
 }
 let _dashExtra = false;
-function loadDashExtra() { if (_dashExtra) return; _dashExtra = true; renderDashTop(); }
+function loadDashExtra() { if (_dashExtra) return; _dashExtra = true; renderDashTop(); loadUscite(); }
 
 document.querySelector('.mz').addEventListener('click', async e => {
   const pesca = e.target.closest('[data-pesca]'), ok = e.target.closest('[data-vista]'), serie = e.target.closest('[data-serie]');
