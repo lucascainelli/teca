@@ -517,6 +517,14 @@ img{display:block;max-width:100%}
   margin-bottom:5px;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
 }
+/* regista accanto alla copertina di film e serie */
+.regia{display:block;font-size:11.5px;line-height:1.3;min-height:1.3em;color:var(--text2);margin-bottom:4px;overflow-wrap:anywhere}
+.regia.vuota{display:none}
+.pn-r span .regia{color:#fff;font-size:14px;margin:2px 0 0}
+.mz-s .regia{color:#fff;font-size:14px;margin:2px 0 0}
+.emmeta .regia,.result-info .regia,.detail-info-chip .regia{font-size:inherit;margin:0}
+.detail-info-chip .regia{color:inherit}
+.form-field:has(.regia.vuota){display:none}
 .item-row{
   display:flex;align-items:center;justify-content:space-between;
   gap:4px;
@@ -2260,7 +2268,7 @@ function ultimaVista(item) {
 }
 function serieRow(item, stato, prossima) {
   return `<div class="mz-s" data-serie="${item.id}" tabindex="0" role="button" aria-label="Puntate di ${esc(item.title)}">
-    <div><h3>${esc(item.title)}</h3>${stato}</div>
+    <div><h3>${esc(item.title)}</h3>${regiaHTML(item)}${stato}</div>
     ${prossima === 'segna' ? '<button type="button" class="mz-ok">Segna dove sei</button>' : prossima ? `<button type="button" class="mz-ok" data-vista="${item.id}" data-s="${prossima.s}" data-e="${prossima.e}" aria-label="Segna come vista la puntata ${prossima.e} della stagione ${prossima.s} di ${esc(item.title)}">✓ Vista</button>` : '<span></span>'}
   </div>`;
 }
@@ -2345,7 +2353,7 @@ async function renderPuntate() {
   if (seq !== _puntateSeq) return;
   const gg = x => { const n = Math.round((new Date(x + 'T12:00') - new Date(oggi + 'T12:00')) / 864e5); return n === 0 ? 'Oggi' : n === 1 ? 'Domani' : n === -1 ? 'Ieri' : new Date(x + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', ...(x.slice(0, 4) === String(CY) ? {} : { year: 'numeric' }) }); };
   const nome = x => x.nome && !/^(episodio|episode) \d+$/i.test(x.nome) ? ' “' + esc(x.nome) + '”' : '';
-  const riga = (x, testo) => `<button type="button" class="pn-r" data-puntate="${x.i.id}">${x.i.poster ? `<img src="${esc(x.i.poster)}" alt="" loading="lazy">` : '<i></i>'}<span><b>${esc(x.i.title)}</b><span>${testo}</span></span><time datetime="${x.data}">${gg(x.data)}</time></button>`;
+  const riga = (x, testo) => `<button type="button" class="pn-r" data-puntate="${x.i.id}">${x.i.poster ? `<img src="${esc(x.i.poster)}" alt="" loading="lazy">` : '<i></i>'}<span><b>${esc(x.i.title)}</b>${regiaHTML(x.i)}<span>${testo}</span></span><time datetime="${x.data}">${gg(x.data)}</time></button>`;
   nuove.sort((a, b) => b.data.localeCompare(a.data)); arrivo.sort((a, b) => a.data.localeCompare(b.data));
   $('pn-nuove').innerHTML = nuove.map(x => riga(x, `Stagione ${x.s}, ` + (x.n > 1 ? `puntate ${x.da}–${x.e}: ${x.n} nuove` : `puntata ${x.e}${nome(x)}`))).join('') || '<p class="pn-0">Nessuna puntata nuova negli ultimi mesi.</p>';
   $('pn-arrivo').innerHTML = arrivo.map(x => riga(x, `Stagione ${x.s}` + (x.e ? `, puntata ${x.e}${nome(x)}` : ', prima puntata'))).join('') || '<p class="pn-0">Nessuna data annunciata per le serie che segui.</p>';
@@ -2736,6 +2744,7 @@ function cardHTML(item, ctx) {
     </div>
     <div class="item-info">
       <div class="item-title">${esc(item.title)}</div>
+      ${ctx === 'cinema' ? regiaHTML(item) : ''}
       <div class="item-row">
         <span class="item-year">${item.year||''}${item.type==='serie'&&item.season ? ` · S${item.season}${item.episode?' E'+item.episode:''}` : ''}</span>
         <span class="s-badge s-${item.status}">${statusLabel(item.status)}</span>
@@ -2888,12 +2897,14 @@ function openDetail(item, ctx) {
         </div>
 
         ${(()=>{
-          const dir   = isBook ? (detailItem.authors||[]).join(', ') : (detailItem.director||'');
+          const dir   = isBook ? (detailItem.authors||[]).join(', ') : '';
+          const regia = isBook ? '' : regiaHTML(detailItem, true);
           const act   = !isBook ? (detailItem.actors||'') : '';
           const prod  = isBook  ? (detailItem.publisher||'') : (detailItem.producer||'');
           const plats = !isBook ? (detailItem.platforms||[]) : [];
           let h = '';
-          if (dir)  h += `<div class="form-field"><div class="field-label">${isBook?'Autori':'Regia'}</div><div class="detail-info-chip">${esc(dir)}</div></div>`;
+          if (dir)  h += `<div class="form-field"><div class="field-label">Autori</div><div class="detail-info-chip">${esc(dir)}</div></div>`;
+          if (regia) h += `<div class="form-field"><div class="field-label">Regia</div><div class="detail-info-chip">${regia}</div></div>`;
           if (act)  h += `<div class="form-field"><div class="field-label">Attori</div><div class="detail-info-chip">${esc(act)}</div></div>`;
           if (prod) h += `<div class="form-field"><div class="field-label">${isBook?'Editore':'Produzione'}</div><div class="detail-info-chip">${esc(prod)}</div></div>`;
           if (!isBook && detailItem.tmdbId) h += '<div class="form-field"><div class="field-label">Dove vederlo</div><div id="d-where">Cerco…</div></div>';
@@ -3290,7 +3301,7 @@ async function openEps(item) {
   const poster = f.poster ? `<img src="${esc(f.poster)}" onerror="this.style.display='none'">` : '📺';
   emod.innerHTML = `<div class="emh">
     <div class="emthumb">${poster}</div>
-    <div class="eminfo"><div class="emtit">${esc(f.title)}</div><div class="emmeta">${f.year||''} · Serie TV</div></div>
+    <div class="eminfo"><div class="emtit">${esc(f.title)}</div><div class="emmeta">${f.year||''} · Serie TV${regiaHTML(f)}</div></div>
     <button class="emclose" onclick="document.getElementById('eov').style.display='none'">✕</button>
   </div><div class="embody" style="display:flex;align-items:center;justify-content:center;padding:40px">
     <div class="loader"></div>
@@ -3348,7 +3359,7 @@ function renderEps(f, sd, openSeasons) {
     <div class="emthumb">${poster}</div>
     <div class="eminfo">
       <div class="emtit">${esc(f.title)}</div>
-      <div class="emmeta">${f.year||''} · Serie TV</div>
+      <div class="emmeta">${f.year||''} · Serie TV${regiaHTML(f)}</div>
       ${tot ? `<div class="emprog">${done} / ${tot} puntate · ${pct}%</div>` : ''}
     </div>
     <button class="emclose" onclick="document.getElementById('eov').style.display='none'">✕</button>
@@ -3668,6 +3679,7 @@ async function doSearch(q) {
           : `<div class="result-poster-ph">${searchType === 'libro' ? '📚' : '🎬'}</div>`}
         <div class="result-info">
           <div class="result-title">${esc(r.title)}</div>
+          ${searchType === 'libro' ? '' : regiaHTML(r)}
           <div class="result-meta">${esc([r.year, r.authors?.[0]||r.originalTitle||''].filter(Boolean).join(' · '))}</div>
           ${already ? '<div style="font-size:11px;color:var(--text3);font-style:italic">Già in collezione</div>' : ''}
         </div>
@@ -3753,6 +3765,58 @@ async function tmdbJson(path) {
   return r.json();
 }
 
+// ── Regista di film e serie ──
+// Film: il regista. Serie: chi ha diretto più puntate; se TMDB non lo dice, chi l'ha ideata.
+// I dati che mancano nella scheda arrivano da TMDB e restano sul dispositivo: non tocco Firestore, cambierebbe la data di modifica.
+let regiaCache = {};
+try { regiaCache = JSON.parse(localStorage.getItem('teca-regia')) || {}; } catch (e) {}
+const regiaReq = new Map();
+function regiaTesto(nomi, ideata) {
+  const n = [...new Set(nomi.filter(Boolean))];
+  return n.length ? (ideata ? 'ideata da ' : 'di ') + n.slice(0, 2).join(', ') + (n.length > 2 ? ' e altri' : '') : '';
+}
+function regiaNota(i) {
+  if (i.director && (i.type !== 'serie' || !i.tmdbId)) return regiaTesto(i.director.split(/,\s*/));
+  return i.tmdbId ? regiaCache[i.type + '-' + i.tmdbId] || '' : '';
+}
+// secco: senza il "di" davanti, per la scheda dove c'è già l'etichetta Regia
+function regiaHTML(i, secco) {
+  const nota = regiaNota(i), t = secco ? nota.replace(/^di /, '') : nota;
+  if (t) return `<span class="regia">${esc(t)}</span>`;
+  return i.tmdbId ? `<span class="regia" data-regia="${i.type}-${i.tmdbId}"${secco ? ' data-secco' : ''}></span>` : '';
+}
+async function cercaRegia(key) {
+  const [type, id] = key.split('-');
+  let t;
+  if (type === 'serie') {
+    const d = await tmdbJson(`/tv/${id}?language=it-IT&append_to_response=aggregate_credits`);
+    const puntate = c => (c.jobs || []).filter(j => j.job === 'Director').reduce((a, j) => a + (j.episode_count || 0), 0);
+    const reg = (d.aggregate_credits?.crew || []).map(c => [c.name, puntate(c)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+    t = regiaTesto(reg.map(x => x[0])) || regiaTesto((d.created_by || []).map(c => c.name), true);
+  } else {
+    const d = await tmdbJson(`/movie/${id}/credits?language=it-IT`);
+    t = regiaTesto((d.crew || []).filter(c => c.job === 'Director').map(c => c.name));
+  }
+  if (t) {
+    regiaCache[key] = t;
+    try { localStorage.setItem('teca-regia', JSON.stringify(regiaCache)); } catch (e) {}
+  }
+  return t;
+}
+// chiede a TMDB solo per le copertine che stanno per comparire sullo schermo
+const regiaVista = new IntersectionObserver(voci => voci.forEach(async v => {
+  if (!v.isIntersecting) return;
+  const el = v.target, key = el.dataset.regia;
+  regiaVista.unobserve(el);
+  if (!regiaReq.has(key)) regiaReq.set(key, cercaRegia(key).catch(() => { regiaReq.delete(key); return ''; }));
+  const t = await regiaReq.get(key);
+  el.textContent = 'secco' in el.dataset ? t.replace(/^di /, '') : t;
+  el.classList.toggle('vuota', !t);
+}), { rootMargin: '300px' });
+new MutationObserver(() => document.querySelectorAll('[data-regia]:not([data-oss])').forEach(el => {
+  el.dataset.oss = '1'; regiaVista.observe(el);
+})).observe(document.body, { childList: true, subtree: true });
+
 async function whereIT(tmdbId, type) {
   const key = type + tmdbId;
   if (!provCache.has(key)) {
@@ -3793,6 +3857,7 @@ function discCard(m, extra = {}) {
     </div>
     <div class="item-info">
       <div class="item-title">${esc(title)}</div>
+      ${regiaHTML({ type: 'film', tmdbId: m.id, director: mine?.director })}
       <div class="item-row">
         <span class="item-year">${sub}</span>
         <span class="item-year">${m.vote_count > 20 ? '★ ' + m.vote_average.toFixed(1) : ''}</span>
