@@ -525,6 +525,27 @@ img{display:block;max-width:100%}
 .emmeta .regia,.result-info .regia,.detail-info-chip .regia{font-size:inherit;margin:0}
 .detail-info-chip .regia{color:inherit}
 .form-field:has(.regia.vuota){display:none}
+/* registi e attori */
+.cine-group{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-width:420px;margin-bottom:12px;padding:4px;border-radius:14px;background:var(--cinema-bg)}
+.cine-group button{min-height:40px;border-radius:10px;font-family:inherit;font-size:14px;font-weight:700;color:var(--cinema)}
+.cine-group button.on{background:var(--cinema);color:#fff}
+.ps{margin-bottom:18px}
+.ps-h{display:flex;align-items:baseline;gap:8px;width:100%;min-height:44px;padding:10px 0 6px;font-family:inherit;text-align:left;color:var(--text)}
+.ps-h b{font-size:17px;line-height:1.2}
+.ps-h span{font-size:13px;color:var(--text2);white-space:nowrap}
+.ps-h i{margin-left:auto;font-style:normal;font-size:13px;font-weight:700;color:var(--cinema);white-space:nowrap}
+.ps-r{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.ps-f{flex:none;width:92px;text-align:left;font-family:inherit;color:var(--text)}
+.ps-f .item-poster-wrap{border-radius:8px}
+.ps-f .item-poster-ph{font-size:32px}
+.ps-f small{display:block;margin-top:4px;font-size:11.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ps-msg{font-size:13px;color:var(--text2);margin-bottom:8px}
+.pers{display:inline-block;padding:5px 11px;margin:0 6px 6px 0;border-radius:999px;font-family:inherit;font-size:13px;font-weight:600;background:var(--cinema-bg);color:var(--cinema)}
+#modal-persona .modal-box{max-width:720px}
+.pe-top{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.pe-top img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:center 20%;flex:none}
+.pe-top div{font-size:14px;line-height:1.45;color:var(--text2)}
+#persona-body .items-grid{margin-bottom:20px}
 .item-row{
   display:flex;align-items:center;justify-content:space-between;
   gap:4px;
@@ -1119,7 +1140,7 @@ body{background:
   #tab-cinema .filter-chips .chip.on{background:var(--cinema);border-color:var(--cinema);color:#fff}
   #tab-cinema .filter-chips .chip-n{order:-1;margin:0;padding:0;background:none;font-size:18px;font-weight:700;line-height:1;color:var(--cinema)}
   #tab-cinema .filter-chips .chip.on .chip-n{color:#fff}
-  #tab-cinema #cinema-sort,#tab-cinema #cinema-search{flex:1 1 0!important;width:0!important;min-width:0;max-width:none!important;min-height:44px;font-size:14px;background-color:#fff;border:1.5px solid var(--border);color:var(--text)}
+  #tab-cinema #cinema-sort,#tab-cinema #cinema-psort,#tab-cinema #cinema-search{flex:1 1 0!important;width:0!important;min-width:0;max-width:none!important;min-height:44px;font-size:14px;background-color:#fff;border:1.5px solid var(--border);color:var(--text)}
   #tab-cinema #cinema-search::placeholder{color:var(--text2)}
 }
 
@@ -1517,6 +1538,11 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
         <button type="button" class="chip disc-more" id="disc-more" style="display:none">Altri titoli</button>
       </div>
       <div id="cine-mine">
+      <div class="cine-group" id="cine-group" role="group" aria-label="Come vedere i film">
+        <button type="button" class="on" data-group="" aria-pressed="true">Titoli</button>
+        <button type="button" data-group="regista" aria-pressed="false">Registi</button>
+        <button type="button" data-group="attore" aria-pressed="false">Attori</button>
+      </div>
       <div class="filter-bar">
         <div class="filter-chips" id="cinema-status-chips">
           <button class="chip on" data-status="all">Tutti</button>
@@ -1532,6 +1558,10 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
           <option value="year">Anno ↓</option>
           <option value="rating">Valutazione</option>
         </select>
+        <select class="sort-sel" id="cinema-psort" aria-label="Ordine" style="display:none">
+          <option value="alpha">A–Z</option>
+          <option value="n">Più film</option>
+        </select>
         <input type="search" class="search-box" id="cinema-search" placeholder="Filtra...">
       </div>
       <section class="pn" id="cine-puntate" aria-label="Puntate delle serie che seguo" style="display:none">
@@ -1542,6 +1572,7 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
       <div style="display:none">
       </div>
       <div class="items-grid" id="cinema-grid"></div>
+      <div id="cine-persone" style="display:none"></div>
       </div>
     </div>
 
@@ -1702,6 +1733,16 @@ body:has(#tab-dashboard.active){background:#ECEBF3}
   </div>
 </div>
 
+<div class="modal-bg" id="modal-persona">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <div class="modal-title" id="persona-title"></div>
+      <button class="btn-close" data-close="modal-persona" aria-label="Chiudi">×</button>
+    </div>
+    <div class="modal-body" id="persona-body"></div>
+  </div>
+</div>
+
 <div class="modal-bg" id="modal-detail">
   <div class="modal-box detail-modal-box">
     <div class="modal-hdr">
@@ -1777,6 +1818,8 @@ let cFilter     = { type:'film', status:'all', sort:'recent', q:'', tag:'' };
 let lFilter     = { status:'all', sort:'recent', q:'', tag:'', author:'', shelf:'', supporto:'', rec:'' };
 // Ambito della Libreria: i libri della lista dei desideri restano fuori da conteggi e filtri finché non si apre "Desideri"
 function libriScope() { return lFilter.status === 'desiderato' ? libriItems.filter(i => i.status === 'desiderato') : libriItems.filter(i => i.status !== 'desiderato'); }
+let cineGroup   = '';          // '' = titoli, 'regista' o 'attore'
+let persona     = null;        // scheda regista/attore aperta
 let searchType  = 'film';
 let srTimer     = null;
 let srCache     = [];
@@ -1828,7 +1871,7 @@ function subscribe() {
 
   unsubC = onSnapshot(query(collection(db,'users',uid,'cinema'), orderBy('addedAt','desc')), snap => {
     cinemaItems = snap.docs.map(d => ({ id:d.id, ...d.data() }));
-    renderCinemaGrid(); updateStats(); renderDash();
+    renderCinemaGrid(); updateStats(); renderDash(); renderPersona();
   });
 
   unsubL = onSnapshot(query(collection(db,'users',uid,'libri'), orderBy('addedAt','desc')), snap => {
@@ -2085,24 +2128,25 @@ function renderRecFilters() {
   wrap.style.display = names.length ? 'block' : 'none';
   el.innerHTML = names.map(n => `<button class="author-chip rec-chip${lFilter.rec === n ? ' on' : ''}" data-rec="${esc(n)}">${esc(n)} <span style="opacity:.6">${counts[n]}</span></button>`).join('');
 }
+const PART = new Set(['de','di','da','del','della','dei','degli','delle','dello','dal','dalla','van','von','der','den','du','des','dos','das','le','la','lo','el','al','ter','ten','bin','ibn','y']);
+const EXC = { 'mario vargas llosa': 'vargas llosa', 'gabriel garcia marquez': 'garcia marquez', 'jose ortega y gasset': 'ortega y gasset', 'byung chul han': 'han' };
+function cognome(n) {
+  const raw = String(n || '');
+  if (raw.includes(',')) return grNorm(raw.split(',')[0]);
+  const full = grNorm(raw);
+  if (EXC[full]) return EXC[full];
+  const t = full.split(' ').filter(Boolean);
+  if (!t.length) return '';
+  let i = t.length - 1;
+  while (i > 1 && PART.has(t[i - 1])) i--;
+  return t.slice(i).join(' ');
+}
 function renderAuthorFilters() {
   const el = $('libreria-author-filters');
   if (!el) return;
   const counts = {};
   libriScope().forEach(b => { const a = ((b.authors || [])[0] || '').trim(); if (a) counts[a] = (counts[a] || 0) + 1; });
-  const PART = new Set(['de','di','da','del','della','dei','degli','delle','dello','dal','dalla','van','von','der','den','du','des','dos','das','le','la','lo','el','al','ter','ten','bin','ibn','y']);
-  const EXC = { 'mario vargas llosa': 'vargas llosa', 'gabriel garcia marquez': 'garcia marquez', 'jose ortega y gasset': 'ortega y gasset', 'byung chul han': 'han' };
-  const surname = n => {
-    const raw = String(n || '');
-    if (raw.includes(',')) return grNorm(raw.split(',')[0]);
-    const full = grNorm(raw);
-    if (EXC[full]) return EXC[full];
-    const t = full.split(' ').filter(Boolean);
-    if (!t.length) return '';
-    let i = t.length - 1;
-    while (i > 1 && PART.has(t[i - 1])) i--;
-    return t.slice(i).join(' ');
-  };
+  const surname = cognome;
   const alpha = (a, b) => surname(a).localeCompare(surname(b)) || a.localeCompare(b);
   let names = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || alpha(a, b));
   const total = names.length;
@@ -2586,13 +2630,17 @@ function renderCinemaGrid() {
   if (cFilter.type !== 'all') items = items.filter(i => i.type === cFilter.type);
   if (cFilter.status === 'fav') items = items.filter(i => i.isFav);
   else if (cFilter.status !== 'all') items = items.filter(i => i.status === cFilter.status);
-  if (cFilter.q) {
+  const perPersona = cineGroup && cFilter.type === 'film';
+  if (cFilter.q && !perPersona) {
     const q = cFilter.q.toLowerCase();
     items = items.filter(i => i.title.toLowerCase().includes(q));
   }
   if (cFilter.tag) items = items.filter(i => (i.tags||[]).includes(cFilter.tag));
   items = sortArr(items, cFilter.sort);
   renderTagFilters('cinema');
+  $('cinema-grid').style.display = perPersona ? 'none' : '';
+  $('cine-persone').style.display = perPersona ? '' : 'none';
+  if (perPersona) { renderPuntate(); renderPersone(items); return; }
   renderPuntate();
   $('cinema-grid').innerHTML = items.length
     ? items.map(i => cardHTML(i,'cinema')).join('')
@@ -2904,8 +2952,9 @@ function openDetail(item, ctx) {
           const plats = !isBook ? (detailItem.platforms||[]) : [];
           let h = '';
           if (dir)  h += `<div class="form-field"><div class="field-label">Autori</div><div class="detail-info-chip">${esc(dir)}</div></div>`;
-          if (regia) h += `<div class="form-field"><div class="field-label">Regia</div><div class="detail-info-chip">${regia}</div></div>`;
-          if (act)  h += `<div class="form-field"><div class="field-label">Attori</div><div class="detail-info-chip">${esc(act)}</div></div>`;
+          if (regia) h += `<div class="form-field"><div class="field-label" id="d-regia-l">Regia</div><div class="detail-info-chip" id="d-regia">${detailItem.type === 'film' && detailItem.director ? persHTML(nomi(detailItem.director), 'regista') : regia}</div></div>`;
+          else if (!isBook) h += '<div class="form-field" style="display:none"><div class="field-label" id="d-regia-l">Regia</div><div class="detail-info-chip" id="d-regia"></div></div>';
+          if (!isBook) h += `<div class="form-field"${act ? '' : ' style="display:none"'}><div class="field-label">Attori</div><div class="detail-info-chip" id="d-attori">${persHTML(nomi(act), 'attore')}</div></div>`;
           if (prod) h += `<div class="form-field"><div class="field-label">${isBook?'Editore':'Produzione'}</div><div class="detail-info-chip">${esc(prod)}</div></div>`;
           if (!isBook && detailItem.tmdbId) h += '<div class="form-field"><div class="field-label">Dove vederlo</div><div id="d-where">Cerco…</div></div>';
           if (plats.length) h += `<div class="form-field"><div class="field-label">Rete originale</div><div style="display:flex;flex-wrap:wrap;gap:4px">${plats.map(p=>`<span class="platform-chip">${esc(p)}</span>`).join('')}</div></div>`;
@@ -2924,7 +2973,7 @@ function openDetail(item, ctx) {
       </div>
     </div>`;
 
-  if (detailCtx !== 'libro' && detailItem.tmdbId) fillWhere(detailItem);
+  if (detailCtx !== 'libro' && detailItem.tmdbId) { fillWhere(detailItem); fillPersone(detailItem); }
 
   // Mostra/nasconde la data lettura/visione in base allo stato scelto
   document.getElementById('d-status').addEventListener('change', e => {
@@ -3817,6 +3866,190 @@ new MutationObserver(() => document.querySelectorAll('[data-regia]:not([data-oss
   el.dataset.oss = '1'; regiaVista.observe(el);
 })).observe(document.body, { childList: true, subtree: true });
 
+// ── Registi e attori ──
+// Chi ha diretto e chi recita in ogni film della lista. Anche questi dati restano sul dispositivo.
+let crediti = {};
+try { crediti = JSON.parse(localStorage.getItem('teca-crediti')) || {}; } catch (e) {}
+const creditiReq = new Map();
+const nomi = t => String(t || '').split(/,\s*/).filter(Boolean).map(n => [0, n]);
+const persHTML = (list, ruolo) => list.map(([id, n]) => `<button type="button" class="pers" data-pnome="${esc(n)}" data-pid="${id || ''}" data-ruolo="${ruolo}">${esc(n)}</button>`).join('');
+function salvaCrediti() { try { localStorage.setItem('teca-crediti', JSON.stringify(crediti)); } catch (e) {} }
+function creditiDi(i) {
+  const key = i.type + '-' + i.tmdbId;
+  if (crediti[key]) return Promise.resolve(crediti[key]);
+  if (!creditiReq.has(key)) creditiReq.set(key, (async () => {
+    const p = c => [c.id, c.name], out = {};
+    if (i.type === 'serie') {
+      const d = await tmdbJson(`/tv/${i.tmdbId}?language=it-IT&append_to_response=aggregate_credits`);
+      const n = c => (c.jobs || []).filter(j => j.job === 'Director').reduce((a, j) => a + (j.episode_count || 0), 0);
+      out.d = (d.aggregate_credits?.crew || []).filter(n).sort((a, b) => n(b) - n(a)).slice(0, 4).map(p);
+      if (!out.d.length) { out.d = (d.created_by || []).map(p); out.i = 1; }
+      out.a = (d.aggregate_credits?.cast || []).slice(0, 10).map(p);
+    } else {
+      const d = await tmdbJson(`/movie/${i.tmdbId}/credits?language=it-IT`);
+      out.d = (d.crew || []).filter(c => c.job === 'Director').map(p);
+      out.a = (d.cast || []).slice(0, 10).map(p);
+    }
+    crediti[key] = out;
+    return out;
+  })().finally(() => creditiReq.delete(key)));
+  return creditiReq.get(key);
+}
+const personeDi = (i, ruolo) => {
+  const c = i.tmdbId && crediti[i.type + '-' + i.tmdbId], l = c && (ruolo === 'regista' ? c.d : c.a);
+  return l && l.length ? l : i.type === 'serie' && ruolo === 'regista' ? [] : nomi(ruolo === 'regista' ? i.director : i.actors);
+};
+async function fillPersone(item) {
+  let c;
+  try { c = await creditiDi(item); salvaCrediti(); } catch (e) { return; }
+  if (detailItem?.id !== item.id || !$('d-regia')) return;
+  if (c.i) $('d-regia-l').textContent = 'Ideata da';
+  [['d-regia', c.d, 'regista'], ['d-attori', c.a, 'attore']].forEach(([id, l, ruolo]) => {
+    if (!l.length) return;
+    $(id).innerHTML = persHTML(l, ruolo);
+    $(id).parentElement.style.display = '';
+  });
+}
+
+// Lista divisa per regista o per attore
+let perSort = { regista: 'alpha', attore: 'n' }, perLimite = 40, caricaSeq = 0, caricaStato = '';
+function setCineGroup(g) {
+  cineGroup = g; perLimite = 40; caricaSeq++; caricaStato = '';
+  cFilter.q = ''; $('cinema-search').value = '';
+  $('cinema-search').placeholder = g ? `Cerca ${g}...` : 'Filtra...';
+  $('cinema-sort').style.display = g ? 'none' : '';
+  $('cinema-psort').style.display = g ? '' : 'none';
+  if (g) $('cinema-psort').value = perSort[g];
+  $('cine-group').querySelectorAll('button').forEach(b => {
+    const on = b.dataset.group === g;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  });
+  if (g) caricaCrediti();
+}
+// Scarica in piccoli gruppi i crediti dei film che ancora non li hanno
+async function caricaCrediti() {
+  const seq = ++caricaSeq, coda = cinemaItems.filter(i => i.type === 'film' && i.tmdbId && !crediti['film-' + i.tmdbId]);
+  const tot = coda.length;
+  if (!tot) return;
+  let fatti = 0, errori = 0, ultimo = Date.now();
+  caricaStato = `Carico registi e attori: 0 di ${tot}`;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (coda.length && seq === caricaSeq && errori < 12) {
+      try { await creditiDi(coda.shift()); } catch (e) { errori++; }
+      fatti++;
+      if (seq === caricaSeq && Date.now() - ultimo > 1500) {
+        ultimo = Date.now(); caricaStato = `Carico registi e attori: ${fatti} di ${tot}`; salvaCrediti(); renderCinemaGrid();
+      }
+    }
+  }));
+  salvaCrediti();
+  if (seq !== caricaSeq) return;
+  caricaStato = errori ? 'Alcuni film non hanno risposto: riapri questa vista per completarli.' : '';
+  renderCinemaGrid();
+}
+function gruppiPersone(items, ruolo) {
+  const g = new Map(), perNome = new Map(), senza = [];
+  const righe = items.map(i => [i, personeDi(i, ruolo)]);
+  righe.forEach(([, l]) => l.forEach(([id, n]) => { if (id && !perNome.has(grNorm(n))) perNome.set(grNorm(n), id); }));
+  righe.forEach(([i, l]) => {
+    if (!l.length) senza.push(i);
+    l.forEach(([id0, n]) => {
+      const id = id0 || perNome.get(grNorm(n)) || 0, k = id || grNorm(n);
+      if (!g.has(k)) g.set(k, { id, nome: n, film: new Set() });
+      g.get(k).film.add(i);
+    });
+  });
+  return { gruppi: [...g.values()].map(x => ({ ...x, film: [...x.film].sort((a, b) => (b.year || 0) - (a.year || 0)) })), senza };
+}
+const copertinaPs = i => `<button type="button" class="ps-f" data-id="${i.id}"><div class="item-poster-wrap">${i.poster
+  ? `<img class="item-poster-img" src="${esc(i.poster)}" alt="" loading="lazy">` : `<div class="item-poster-ph">${esc(i.title[0] || '?')}</div>`}${i.status === 'visto' ? '<div class="disc-in">✓ Visto</div>' : ''}</div><small>${esc(i.title)}</small></button>`;
+function renderPersone(items) {
+  const ruolo = cineGroup, q = grNorm(cFilter.q), { gruppi, senza } = gruppiPersone(items, ruolo);
+  const alpha = (a, b) => cognome(a.nome).localeCompare(cognome(b.nome)) || a.nome.localeCompare(b.nome);
+  let lista = q ? gruppi.filter(x => grNorm(x.nome).includes(q)) : gruppi, nota = '';
+  // chi recita in un solo film si trova con la ricerca: in elenco sarebbero centinaia
+  if (ruolo === 'attore' && !q) {
+    const piu = lista.filter(x => x.film.length > 1);
+    if (piu.length) { if (piu.length < lista.length) nota = 'Qui gli attori con almeno due film. Gli altri si trovano con la ricerca.'; lista = piu; }
+  }
+  lista.sort(perSort[ruolo] === 'n' ? (a, b) => b.film.length - a.film.length || alpha(a, b) : alpha);
+  const vis = lista.slice(0, perLimite);
+  const riga = f => `<div class="ps-r">${f.map(copertinaPs).join('')}</div>`;
+  $('cine-persone').innerHTML =
+    [caricaStato, nota].filter(Boolean).map(t => `<div class="ps-msg">${t}</div>`).join('') +
+    vis.map(x => `<section class="ps"><button type="button" class="ps-h" data-pnome="${esc(x.nome)}" data-pid="${x.id || ''}" data-ruolo="${ruolo}"><b>${esc(x.nome)}</b><span>${x.film.length} film</span><i>Tutti i film ›</i></button>${riga(x.film)}</section>`).join('') +
+    (lista.length > vis.length ? '<button type="button" class="chip disc-more" data-altri>Mostra altri</button>' : '') +
+    (ruolo === 'regista' && senza.length && !q && !caricaStato && vis.length === lista.length
+      ? `<section class="ps"><div class="ps-h"><b>Regista non indicato</b><span>${senza.length} film</span></div>${riga(senza)}</section>` : '') +
+    (!lista.length && !senza.length || !lista.length && (q || ruolo === 'attore') ? '<div class="disc-msg">Nessun nome trovato.</div>' : '');
+}
+$('cine-group').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) { setCineGroup(b.dataset.group); renderCinemaGrid(); }
+});
+$('cinema-psort').addEventListener('change', e => { perSort[cineGroup] = e.target.value; perLimite = 40; renderCinemaGrid(); });
+$('cine-persone').addEventListener('click', e => {
+  if (e.target.closest('[data-altri]')) { perLimite += 40; renderCinemaGrid(); return; }
+  const i = cinemaItems.find(x => x.id === e.target.closest('.ps-f')?.dataset.id);
+  if (i) openDetail(i, 'cinema');
+});
+
+// Scheda del regista o dell'attore: prima i film della lista, poi il resto della filmografia
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pnome]');
+  if (b) openPersona(Number(b.dataset.pid) || 0, b.dataset.pnome, b.dataset.ruolo);
+});
+async function openPersona(id, nome, ruolo) {
+  const p = persona = { id, nome, ruolo, dati: null, stato: 'Carico la filmografia…' };
+  $('persona-title').textContent = nome;
+  renderPersona();
+  openModal('modal-persona');
+  document.querySelector('#modal-persona .modal-box').scrollTop = 0;
+  try {
+    if (!p.id) {
+      const r = (await tmdbJson(`/search/person?language=it-IT&query=${encodeURIComponent(nome)}`)).results || [];
+      p.id = r.find(x => grNorm(x.name) === grNorm(nome))?.id || 0;
+    }
+    if (p.id) p.dati = await tmdbJson(`/person/${p.id}?language=it-IT&append_to_response=combined_credits`);
+    p.stato = p.id ? '' : 'Filmografia non trovata su TMDB.';
+  } catch (e) { p.stato = 'Non riesco a caricare la filmografia. Riprova.'; }
+  if (persona === p) renderPersona();
+}
+function renderPersona() {
+  const p = persona;
+  if (!p) return;
+  const cc = p.dati?.combined_credits || {}, tipo = c => (c.media_type === 'tv' ? 'serie-' : 'film-') + c.id;
+  const crew = (cc.crew || []).filter(c => c.job === 'Director' || c.job === 'Creator'), cast = cc.cast || [];
+  const suoi = new Set([...crew, ...cast].map(tipo));
+  const eLui = ([id, n]) => id && p.id ? id === p.id : grNorm(n) === grNorm(p.nome);
+  const miei = cinemaItems.filter(i => i.tmdbId && suoi.has(i.type + '-' + i.tmdbId) || personeDi(i, 'regista').some(eLui) || personeDi(i, 'attore').some(eLui))
+    .sort((a, b) => (b.year || 0) - (a.year || 0));
+  const visti = new Set(miei.map(i => i.type + '-' + i.tmdbId));
+  const film = l => l.filter(c => {
+    if (c.media_type === 'tv' || c.adult || c.video || visti.has(tipo(c))) return false;
+    visti.add(tipo(c));
+    return true;
+  }).sort((a, b) => (b.release_date || '').localeCompare(a.release_date || ''));
+  const sez = {
+    regista: () => ['Altri film da regista', film(crew)],
+    attore: () => ['Altri film da attore', film(cast.filter(c => !/\b(self|himself|herself)\b|archive footage/i.test(c.character || '')))]
+  };
+  const altri = (p.ruolo === 'attore' ? ['attore', 'regista'] : ['regista', 'attore']).map(k => sez[k]()).filter(([, l]) => l.length);
+  const blocco = (t, html) => `<div class="disc-label">${t}</div><div class="items-grid">${html}</div>`;
+  const nv = miei.filter(i => i.status === 'visto').length, foto = p.dati?.profile_path;
+  $('persona-body').innerHTML = `<div class="pe-top">${foto ? `<img src="https://image.tmdb.org/t/p/w185${esc(foto)}" alt="">` : ''}<div>${miei.length ? `${miei.length} nella tua Teca, ${nv} ${nv === 1 ? 'visto' : 'visti'}` : 'Nessun titolo nella tua Teca'}${altri.map(([t, l]) => `<br>${t}: ${l.length}`).join('')}</div></div>`
+    + (miei.length ? blocco('Nella tua Teca', miei.map(i => cardHTML(i, 'cinema')).join('')) : '')
+    + altri.map(([t, l]) => blocco(t, l.map(m => discCard(m)).join(''))).join('')
+    + (p.stato ? `<div class="disc-msg">${p.stato}</div>` : '');
+}
+$('persona-body').addEventListener('click', e => {
+  const c = e.target.closest('.item-card');
+  if (!c) return;
+  if (c.dataset.tmdb) return openDisc(Number(c.dataset.tmdb));
+  const i = cinemaItems.find(x => x.id === c.dataset.id);
+  if (i) openDetail(i, 'cinema');
+});
+
 async function whereIT(tmdbId, type) {
   const key = type + tmdbId;
   if (!provCache.has(key)) {
@@ -3984,7 +4217,8 @@ async function openDisc(id) {
     ]);
     discMovie = m;
     const year = (m.release_date || '').slice(0, 4);
-    const director = (m.credits?.crew || []).filter(c => c.job === 'Director').map(c => c.name).join(', ');
+    const reg = (m.credits?.crew || []).filter(c => c.job === 'Director').map(c => [c.id, c.name]);
+    const cast = (m.credits?.cast || []).slice(0, 8).map(c => [c.id, c.name]);
     const videos = (m.videos?.results || []).filter(v => v.site === 'YouTube' && v.type === 'Trailer');
     const trailer = videos.find(v => v.iso_639_1 === 'it') || videos[0];
     const search = encodeURIComponent(`recensione ${m.title} ${year} film`);
@@ -3992,10 +4226,12 @@ async function openDisc(id) {
     const mine = inList(m.id);
     $('disc-title').textContent = m.title;
     body.innerHTML = `
-      <div class="disc-review">${[year, director && 'di ' + esc(director), m.runtime && m.runtime + ' min'].filter(Boolean).join(' · ')}
+      <div class="disc-review">${[year, m.runtime && m.runtime + ' min'].filter(Boolean).join(' · ')}
         ${m.vote_count > 20 ? `<br><b>★ ${m.vote_average.toFixed(1)}/10</b> (${m.vote_count} voti TMDB)` : ''}</div>
       <div class="disc-review">${esc(m.overview || '')}</div>
       <div class="disc-links">${trailer ? link('https://www.youtube.com/watch?v=' + encodeURIComponent(trailer.key), '▶ Trailer') : ''}</div>
+      ${reg.length ? `<div class="form-field"><div class="field-label">Regia</div>${persHTML(reg, 'regista')}</div>` : ''}
+      ${cast.length ? `<div class="form-field"><div class="field-label">Attori</div>${persHTML(cast, 'attore')}</div>` : ''}
       <div class="form-field"><div class="field-label">Dove vederlo</div>${whereHTML(m['watch/providers']?.results?.IT || {})}</div>
       <div class="form-field"><div class="field-label">Recensioni</div>
         <div class="disc-links">${link('https://www.google.com/search?q=' + search, 'Critica italiana')}${link('https://letterboxd.com/tmdb/' + m.id, 'Letterboxd')}</div>
@@ -4183,6 +4419,8 @@ function apriSezione(type) {
   $('ch-tit').textContent = serie ? 'Serie' : 'Film';
   $('btn-add-cinema').textContent = serie ? '+ Serie' : '+ Film';
   $('cine-views').style.display = serie ? 'none' : '';   // sala, in arrivo e piattaforme riguardano solo i film
+  $('cine-group').style.display = serie ? 'none' : '';
+  if (serie && cineGroup) setCineGroup('');
   renderHeroWall();
   renderCinemaCounts();
   renderCinemaGrid();
@@ -4195,7 +4433,7 @@ $('cinema-status-chips').addEventListener('click', e => {
   b.classList.add('on'); cFilter.status = b.dataset.status; renderCinemaGrid();
 });
 $('cinema-sort').addEventListener('change', e => { cFilter.sort = e.target.value; renderCinemaGrid(); });
-$('cinema-search').addEventListener('input', e => { cFilter.q = e.target.value; renderCinemaGrid(); });
+$('cinema-search').addEventListener('input', e => { cFilter.q = e.target.value; perLimite = 40; renderCinemaGrid(); });
 
 $('libreria-status-chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
@@ -4272,7 +4510,13 @@ document.getElementById('btn-logout').addEventListener('click', async () => {
 document.addEventListener('click', () => { $('user-menu').style.display = 'none'; });
 
 // ═══════════════ MODAL HELPERS ═════════════════════════════════
-function openModal(id) { $(id).style.display = 'flex'; }
+// l'ultima finestra aperta sta sempre sopra le altre
+const finestreAperte = () => [...document.querySelectorAll('.modal-bg')].filter(m => m.style.display === 'flex');
+function openModal(id) {
+  const m = $(id), z = Math.max(499, ...finestreAperte().filter(x => x !== m).map(x => Number(x.style.zIndex) || 500));
+  m.style.zIndex = z + 1;
+  m.style.display = 'flex';
+}
 function closeModal(id) { $(id).style.display = 'none'; }
 
 document.querySelectorAll('.btn-close[data-close]').forEach(b => {
@@ -4283,8 +4527,8 @@ document.querySelectorAll('.modal-bg').forEach(m => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    closeModal('modal-search');
-    closeModal('modal-detail');
+    const su = finestreAperte().sort((a, b) => (Number(b.style.zIndex) || 500) - (Number(a.style.zIndex) || 500))[0];
+    if (su) closeModal(su.id);
   }
 });
 
