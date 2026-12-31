@@ -1053,6 +1053,17 @@ body{background:
 .grid-section.sec-abbandonati{--sec:#B91C1C}
 
 .item-card{border-radius:16px;box-shadow:0 2px 12px rgba(17,17,16,.07)}
+/* desideri con descrizione: scheda larga, copertina a sinistra e di cosa parla a destra */
+.item-card.des-row{grid-column:1/-1;display:flex;align-items:flex-start;max-width:760px}
+.des-row .item-poster-wrap{width:104px;flex-shrink:0}
+.des-row .item-info{flex:1;min-width:0;padding:12px 16px}
+.des-row .item-title{font-size:16px;-webkit-line-clamp:2}
+.des-aut{font-size:12.5px;color:var(--text2);margin-top:2px}
+.des-txt{font-size:13.5px;line-height:1.5;color:var(--text);margin:8px 0 6px}
+.detail-overview.intera{display:block;font-size:14px;line-height:1.55;color:var(--text)}
+.d-descr{margin-bottom:14px}
+.d-descr summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--accent)}
+.d-descr textarea{margin-top:6px;min-height:110px}
 .item-card:hover{transform:translateY(-6px);box-shadow:0 14px 34px rgba(17,17,16,.16)}
 .items-grid.covers-only .item-card:hover{transform:translateY(-6px) scale(1.03);box-shadow:none}
 .items-grid.covers-only .item-poster-wrap{border-radius:5px;box-shadow:0 8px 20px rgba(17,17,16,.28),0 1px 3px rgba(17,17,16,.25);transition:box-shadow .18s}
@@ -2718,6 +2729,12 @@ function renderLibriGrid() {
     libriHTML = groups.filter(g => g[1].length).map(g =>
       `<div class="grid-section sec-${g[0].toLowerCase().replace(/\s+/g, '-')}">${g[0]} <span>${g[1].length}</span></div>` + g[1].map(i => cardHTML(i,'libro')).join('')
     ).join('');
+  } else if (lFilter.status === 'desiderato' && lFilter.sort !== 'manual' && !lFilter.coversOnly) {
+    // Desideri: prima quelli con la descrizione, da leggere subito, poi gli altri in griglia
+    const con = items.filter(i => i.overview), senza = items.filter(i => !i.overview);
+    const tit = (t, n) => `<div class="grid-section sec-desiderato">${t} <span>${n}</span></div>`;
+    libriHTML = (con.length ? tit('Con descrizione', con.length) + con.map(desRowHTML).join('') : '')
+      + (con.length && senza.length ? tit('Gli altri', senza.length) : '') + senza.map(i => cardHTML(i,'libro')).join('');
   } else {
     libriHTML = items.map(i => cardHTML(i,'libro')).join('');
   }
@@ -2764,6 +2781,22 @@ function yearsHTML(items) {
   const books = [...by.get(sel)].sort((a, b) => sel === 'senza' ? a.title.localeCompare(b.title) : toDateInputValue(b.completedAt).localeCompare(toDateInputValue(a.completedAt)));
   return `<div class="year-chart">${rows}</div>
     <div class="grid-section sec-letti">${label(sel)} <span>${books.length}</span></div>` + books.map(b => cardHTML(b, 'libro')).join('');
+}
+
+function desRowHTML(b) {
+  const src = b.cover || b.poster || '';
+  return `<div class="item-card des-row" data-id="${b.id}" data-ctx="libro" title="${esc(b.title)}">
+    <div class="item-poster-wrap">
+      ${src ? `<img class="item-poster-img" src="${esc(src)}" data-hi="${esc(hiRes(src))}" onload="upgradeCover(this)" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">` : ''}
+      <div class="item-poster-ph" style="${src ? 'display:none' : ''}">${esc(b.title[0]||'?')}</div>
+    </div>
+    <div class="item-info">
+      <div class="item-title">${esc(b.title)}</div>
+      <div class="des-aut">${esc((b.authors||[]).join(', '))}</div>
+      <div class="des-txt">${esc(b.overview)}</div>
+      ${(b.consigliatoDa||[]).length ? `<div class="item-rec">da ${esc(b.consigliatoDa.join(', '))}</div>` : ''}
+    </div>
+  </div>`;
 }
 
 function cardHTML(item, ctx) {
@@ -2912,7 +2945,9 @@ function openDetail(item, ctx) {
       <div class="detail-info-col">
         <div class="detail-ttl">${esc(detailItem.title)}</div>
         <div class="detail-meta">${esc(meta)}</div>
-        ${detailItem.overview ? `<div class="detail-overview">${esc(detailItem.overview)}</div>` : ''}
+        ${detailItem.overview ? `<div class="detail-overview${isBook ? ' intera' : ''}">${esc(detailItem.overview)}</div>` : ''}
+        ${isBook ? `<details class="d-descr"><summary>${detailItem.overview ? 'Modifica descrizione' : 'Aggiungi descrizione'}</summary>
+          <textarea class="field-textarea" id="d-overview" placeholder="Di cosa parla">${esc(detailItem.overview||'')}</textarea></details>` : ''}
 
         ${isBook ? `<div class="form-field">
           <div class="field-label">Ultima pagina letta${detailItem.pageCount ? ' (di '+esc(detailItem.pageCount)+')' : ''}</div>
@@ -3089,7 +3124,7 @@ function openDetail(item, ctx) {
       notes:  document.getElementById('d-notes').value,
       rating: curRating,
       tags:   curTags,
-      ...(isBook ? { shelves: curShelves, consigliatoDa: ((document.getElementById('d-rec')||{}).value || '').split(',').map(x => x.trim()).filter(Boolean), supporto: (document.getElementById('d-supporto')||{}).value || '', dataAcquisto: (document.getElementById('d-acq-date')||{}).value || null, regalo: (document.getElementById('d-acq-type')||{}).value === 'regalo', regalatoDa: (document.getElementById('d-acq-type')||{}).value === 'regalo' ? ((document.getElementById('d-gift-from')||{}).value || '').trim() : '', prezzo: (() => { if ((document.getElementById('d-acq-type')||{}).value === 'regalo') return null; const v = parseFloat(((document.getElementById('d-acq-price')||{}).value || '').replace(',', '.')); return isNaN(v) ? null : v; })(), negozio: (document.getElementById('d-acq-type')||{}).value === 'regalo' ? '' : ((document.getElementById('d-acq-shop')||{}).value || '').trim(), paginaLetta: parseInt((document.getElementById('d-page')||{}).value, 10) || null } : {}),
+      ...(isBook ? { overview: ((document.getElementById('d-overview')||{}).value || '').trim(), shelves: curShelves, consigliatoDa: ((document.getElementById('d-rec')||{}).value || '').split(',').map(x => x.trim()).filter(Boolean), supporto: (document.getElementById('d-supporto')||{}).value || '', dataAcquisto: (document.getElementById('d-acq-date')||{}).value || null, regalo: (document.getElementById('d-acq-type')||{}).value === 'regalo', regalatoDa: (document.getElementById('d-acq-type')||{}).value === 'regalo' ? ((document.getElementById('d-gift-from')||{}).value || '').trim() : '', prezzo: (() => { if ((document.getElementById('d-acq-type')||{}).value === 'regalo') return null; const v = parseFloat(((document.getElementById('d-acq-price')||{}).value || '').replace(',', '.')); return isNaN(v) ? null : v; })(), negozio: (document.getElementById('d-acq-type')||{}).value === 'regalo' ? '' : ((document.getElementById('d-acq-shop')||{}).value || '').trim(), paginaLetta: parseInt((document.getElementById('d-page')||{}).value, 10) || null } : {}),
       completedAt: isDone
         ? (document.getElementById('d-completed-date').value || (isBook ? null : todayInputValue()))
         : (detailItem.completedAt || null),
